@@ -78,8 +78,11 @@ matplotlib-inline==0.2.2
     # via ipython
 mitsuba==3.9.1
     # via sionna-rt
+networkx==3.7
+    # via bim-6g-digital-twin (pyproject.toml)
 numpy==2.5.5
     # via
+    #   bim-6g-digital-twin (pyproject.toml)
     #   contourpy
     #   ifcopenshell
     #   ipydatawidgets

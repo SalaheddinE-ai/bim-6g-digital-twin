@@ -7,7 +7,7 @@ Nested keys use a double underscore, e.g. BIM6G_RADIO__BACKEND=llvm.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -56,6 +56,27 @@ class GeometrySettings(_Section):
     materials_file: Path = Path("configs/materials.yaml")
 
 
+class SpatialSettings(_Section):
+    """M03 spatial graph parameters."""
+
+    probe_offsets_m: list[float] = [0.03, 0.10]  # distance of probe points from element faces
+    min_probe_hits: int = Field(default=2, ge=1)  # observations needed to assert a relation
+    max_probes_per_element: int = Field(default=200, ge=1)
+    min_probe_face_area_m2: float = Field(default=0.05, gt=0)
+    probe_z_margin_m: float = Field(default=0.3, ge=0)  # keep probes away from floor/ceiling
+    nesting_min_fraction: float = Field(default=0.5, gt=0, le=1)  # space inside space if >= this
+    overlap_report_min_fraction: float = Field(default=0.05, ge=0, lt=1)
+    overlap_samples: int = Field(default=80, ge=8)
+    random_seed: int = 0
+
+    @field_validator("probe_offsets_m")
+    @classmethod
+    def _positive_offsets(cls, v: list[float]) -> list[float]:
+        if not v or any(x <= 0 for x in v):
+            raise ValueError("probe_offsets_m must be a non-empty list of positive numbers")
+        return v
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="BIM6G_", env_nested_delimiter="__", extra="ignore"
@@ -66,6 +87,7 @@ class Settings(BaseSettings):
     radio: RadioSettings = RadioSettings()
     paths: PathSettings = PathSettings()
     geometry: GeometrySettings = GeometrySettings()
+    spatial: SpatialSettings = SpatialSettings()
 
     @classmethod
     def settings_customise_sources(

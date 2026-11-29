@@ -76,3 +76,48 @@ pytest tests/unit/test_geometry_* -v                  # no IfcOpenShell needed
 pytest tests/integration/test_geometry_pipeline.py    # synthetic IFC, exact boxes
 pytest tests/integration/test_geometry_real_ifc.py    # real building acceptance
 ```
+
+
+## M03 - Spatial reasoning engine
+
+**Contract:** `build_spatial_graph(model: BuildingModel, geometry: GeometryModel, meshes, *, settings,
+geometry_dir) -> SpatialEngine`. Inputs = M01 model + M02 geometry/meshes. Output = a typed, validated
+graph (networkx `MultiDiGraph`) plus a query API; `engine.save(storage)` writes
+`storage/spatial/<building_id>/spatial_graph.json`, `SpatialEngine.load(storage, building_id)` reloads it
+(re-validating every node and edge; meshes are read lazily from `storage/geometry/<building_id>`).
+
+| File | Responsibility |
+|---|---|
+| `modules/spatial/graph.py` | node kinds, relation registry (allowed endpoints + provenance), validated add_node/add_edge, JSON |
+| `modules/spatial/geom.py` | pure numpy: point-in-mesh (3-ray majority), segment-mesh crossings, probes |
+| `modules/spatial/builder.py` | IFC relations -> edges (`ifc`); nesting, room sides, adjacency, doors -> edges (`geometry`) |
+| `modules/spatial/engine.py` | query API, access points, persistence |
+| `modules/spatial/schemas.py`, `errors.py` | result models and typed errors |
+| `scripts/build_spatial.py` | CLI: IFC -> M01 -> M02 -> M03 |
+
+**Relations** (provenance in brackets): `aggregates`, `contains`, `hosted_in`, `connects_to` [ifc];
+`bounds_space` [ifc or geometry]; `inside_space`, `nested_in`, `adjacent_to`, `door_connects`, `located_in`
+[geometry]. Symmetric relations are stored once (canonical order). Geometry edges carry `probes`/`fraction`
+and `method`. Semantic (IFC) and geometric inference are never mixed: filter with `provenance=`.
+
+**Query API** (all positions in metres, `frame="world"` by default, `"mesh"` = M02 frame):
+`get_element_by_global_id`, `get_room_details`, `get_adjacent_rooms(via=any|wall|door|window)`,
+`get_connected_spaces(max_hops)`, `get_elements_in_room(bounding|inside|all)`, `get_nearby_access_points`,
+`get_spatial_relationships(relation, direction, provenance)`, `find_elements_between_positions`,
+plus `locate_point`, `spaces_containing`, `resolve_room`, `add_access_point`, `remove_access_point`.
+
+**Errors** (never silent guesses): `ElementNotFoundError`, `NotARoomError`, `AmbiguousRoomError`
+(carries the candidates), `InvalidRelationshipError`, `InvalidPositionError`, `GraphError`, `SpatialError`.
+
+**How room relations are derived** (this IFC has no `IfcRelSpaceBoundary`): a point belongs to the
+SMALLEST space containing it; for every wall/door/window, probe points are placed just outside both faces
+at many positions along the element and located; a pair of different rooms is one observation; a relation
+is asserted from `min_probe_hits` observations. Obstruction queries use the actual meshes.
+
+**Run:**
+```bash
+python scripts/build_spatial.py tests/fixtures/real_ifc/BuildingBIMModel.ifc
+pytest tests/unit/test_spatial_* -v                      # no IFC needed
+pytest tests/integration/test_spatial_engine.py          # synthetic building, hand-checked
+pytest tests/integration/test_spatial_real_ifc.py        # real building acceptance
+```

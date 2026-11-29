@@ -39,3 +39,26 @@
 18. PLY files store float32 coordinates (micrometre-level error at building scale).
 19. Never verified yet: loading these PLY files into Mitsuba/Sionna (M04), and the sample building was
     processed on a 1-CPU sandbox only; the same tests must be run on the user's machine.
+
+## M03 limitations
+
+20. **All room relations here are inferred from geometry** (the sample IFC has no IfcRelSpaceBoundary).
+    They are probabilistic evidence-based inferences, not stated facts; a room whose boundary does not touch
+    its walls (separation lines, non-room-bounding walls) may be missed. On the sample: 94/100 doors link
+    two spaces, 6 lead to an unmodelled side (flagged `leads_to_unspaced`).
+21. **Overlapping spaces.** The sample has 25 full-height "zone" spaces containing 91 rooms, plus 49 partially
+    overlapping pairs (reported as `SPACE_PARTIAL_OVERLAP`). A point resolves to the smallest containing
+    space. Which spaces are "real rooms" vs zones is decided only by geometry, never by name.
+22. Door open/closed is not modelled: all doors count as traversable (connectivity) and as solid (obstruction).
+    M07 must change this explicitly.
+23. Probing assumes roughly planar, vertical, thin separating elements (a thin axis from PCA). Curved or
+    L-shaped walls may produce wrong or missing sides. Floors/ceilings are not probed: no vertical
+    adjacency between storeys.
+24. `bounds_space` for very long walls depends on sampling density (`max_probes_per_element`): with 80 samples
+    door/host-wall agreement was 76%, with 200 it is 99% (90/91). The remaining case is documented, not fixed.
+25. Doors in curtain walls cannot be checked against their host (curtain walls have no geometry).
+26. Obstruction uses straight segments and the radio-scene solids only (duplicates and volumes excluded);
+    an odd crossing count (endpoint inside a solid, open mesh) is reported with `inside_length_m = None`.
+27. Access points must be supplied by the user (the BIM has none); a position outside every space is allowed
+    and flagged. Room details for a room with duplicate names need a GlobalId.
+28. Reloaded graphs read float32 PLY meshes: distances can differ by ~2e-7 m from the in-memory build.

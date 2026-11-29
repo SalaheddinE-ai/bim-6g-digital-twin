@@ -2,7 +2,7 @@
 
 IFC/BIM building models + Sionna RT radio simulation + sparse-measurement reconstruction +
 LLM assistant (hybrid RAG, tool calling). Research demonstrator, built module by module
-(M00 to M10). Current module: **M02 - Geometry processing** (M00 foundation, M01 IFC ingestion done).
+(M00 to M10). Current module: **M03 - Spatial reasoning** (M00 foundation, M01 IFC ingestion, M02 geometry done).
 
 ## Quick start (WSL2 Ubuntu, Python 3.12 via uv)
 
@@ -45,3 +45,18 @@ python scripts/build_geometry.py tests/fixtures/real_ifc/BuildingBIMModel.ifc
 # -> storage/geometry/<building_id>/{geometry.json, meshes/*.ply, validation_report.md}
 ```
 Material classes in `configs/materials.yaml` are ASSUMPTIONS until confirmed (see docs/limitations.md).
+
+## Spatial graph (M03)
+
+```bash
+python scripts/build_spatial.py tests/fixtures/real_ifc/BuildingBIMModel.ifc
+# -> storage/spatial/<building_id>/spatial_graph.json
+```
+```python
+from modules.spatial.engine import SpatialEngine
+eng = SpatialEngine.load("storage", "<building_id>")
+eng.get_room_details("123"); eng.get_connected_spaces("123")
+eng.add_access_point("AP_001", (22.7, 46.0, 2.5))
+eng.find_elements_between_positions((22.7, 46.0, 2.5), (30.0, 40.0, 1.2))
+```
+Room relations are derived from geometry and labelled `provenance="geometry"` (see docs/limitations.md).

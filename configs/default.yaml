@@ -22,3 +22,14 @@ geometry:
   placement_tolerance_m: 1.0     # BIM placement vs mesh bbox cross-check
   num_threads: 4
   materials_file: configs/materials.yaml
+
+spatial:
+  probe_offsets_m: [0.03, 0.10]  # probe points just outside element faces (room-side detection)
+  min_probe_hits: 2              # observations needed before a derived relation is asserted
+  max_probes_per_element: 200
+  min_probe_face_area_m2: 0.05
+  probe_z_margin_m: 0.3
+  nesting_min_fraction: 0.5      # a space is nested in another if >= 50% of its samples lie inside
+  overlap_report_min_fraction: 0.05
+  overlap_samples: 80
+  random_seed: 0

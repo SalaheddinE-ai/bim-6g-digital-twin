@@ -42,3 +42,19 @@ a copied `.env` set `app.env=dev` and, by design, outranked the YAML value.)
 (recentring off, duplicates kept, no welding, no normal flip, placement check on all classes, units
 ignored, invalid meshes accepted, a material range excluding 5 GHz, ...) and every break made at least
 one test fail. Re-run this kind of check whenever a module's tests look "too green".
+
+## M03 acceptance criteria
+
+| Criterion | Evidence |
+|---|---|
+| Node and edge creation, invalid relationship handling | `test_spatial_graph.py` (registry, kinds, provenance, canonical order, tampered documents) |
+| Room adjacency, door-room relationships | `test_spatial_engine.py` (hand-checked building: A-B via W1+D1, B-C, A-N wall only, C unreachable from N) |
+| Spatial query correctness, missing element handling | same file + typed errors for unknown/ambiguous/non-room ids, bad positions, bad radius |
+| Geometry-validated obstruction | segment crossings, ordering, lengths, column/outer wall/empty path, symmetry |
+| Graph serialisation and reload | engine + real building: `to_document()` equal, lazy PLY loading, float32 tolerance |
+| Real building | `test_spatial_real_ifc.py` (IFC relations kept, nesting, self-location 116/116, doors 94/100, door-host 99%, door sides 94/94) |
+
+**Mutation check (M03):** 12 deliberate breaks (largest-space location, vote threshold, no door edges,
+no canonical order, probes inside the element, wrong inside-length sign, connectivity via adjacency, frame
+not converted, kind validation off, ambiguity ignored, crossings not merged, probe cap 80). All are caught.
+Two were caught only after adding a test (the ray vote; the cap regression is caught by the real-building test).
