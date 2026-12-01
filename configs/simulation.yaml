@@ -5,7 +5,7 @@
 backend: null            # auto | cuda | llvm ; null = radio.backend in configs/default.yaml (ADR-002)
 
 ray_tracing:             # null = keep the scene value (configs/scene.yaml ray_tracing block)
-  max_depth: null
+  max_depth: 16          # M05 closure: depth 16 -> 20 changes coverage by 0.1 pt (inside the MC interval)
   samples_per_tx: null
   los: null
   specular_reflection: null
@@ -19,6 +19,6 @@ ray_tracing:             # null = keep the scene value (configs/scene.yaml ray_t
 coverage_thresholds_dbm: [-67, -75, -82]
 # Independent runs (seeds seed, seed+1, ...) averaged: = repeats x samples_per_tx rays at the memory of one
 # run, plus a per-cell Monte-Carlo standard error and a coverage interval. Use >= 3 for reference maps (M06).
-repeats: 1
+repeats: 5              # reference quality (= 5e8 rays, ~100 s on the CPU); use --repeats 1 for quick looks
 min_indoor_signal_fraction: 0.5   # WARNING below this share of indoor cells reached by any ray
 max_cells: 500000

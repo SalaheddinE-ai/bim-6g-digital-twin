@@ -2,7 +2,7 @@
 
 IFC/BIM building models + Sionna RT radio simulation + sparse-measurement reconstruction +
 LLM assistant (hybrid RAG, tool calling). Research demonstrator, built module by module
-(M00 to M10). Current module: **M05 - Radio simulation** (M00 foundation, M01 IFC ingestion, M02 geometry, M03 spatial, M04 radio scene done).
+(M00 to M10). Current module: **M06 - Measurements & reconstruction** (M00-M05 done; M05 reference simulation `sim_20261201T171333550686_eab987a3`).
 
 ## Quick start (WSL2 Ubuntu, Python 3.12 via uv)
 
@@ -80,7 +80,8 @@ double wall crossing of BIM solids (see `docs/simulation_methodology.md`). Sionn
 ## Radio simulation (M05)
 
 ```bash
-python scripts/run_simulation.py                       # latest scene, configs/simulation.yaml
+python scripts/run_simulation.py                       # latest scene; default = reference quality (depth 16, 5 seeds, ~100 s)
+python scripts/run_simulation.py --repeats 1           # quick look (~20 s, no uncertainty)
 python scripts/run_simulation.py --samples 5000000 --max-depth 6
 python scripts/run_simulation.py --reproduce <simulation_id>
 python scripts/validate_radio_model.py                 # Friis + single-wall checks vs ITU-R P.2040

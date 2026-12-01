@@ -100,5 +100,7 @@
 43. Calibrated wall model: residual transmission error grows with incidence angle (45 deg: up to 1.8 dB, 60 deg: up to
     3.4 dB for glass at 5 GHz, TE); reflection from solids is not validated; calibration assumes single-material walls
     (composite walls use the M02 priority class only).
-44. Depth convergence beyond 12 interactions not yet established on the real building (sweep 12/16/20 pending).
+44. Depth converged on the sample building (12/16/20: 89.8/90.8/90.9 %); other buildings/APs need their own sweep.
+45. The coverage interval of the reference (88.2..93.2 % at -82 dBm) is dominated by near-threshold cells (SE p90
+    0.85 dB); it narrows only as 1/sqrt(rays). It excludes material/geometry/model error, which is larger.
 

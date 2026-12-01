@@ -30,7 +30,8 @@ receiver_grid:
 
 # Recorded in the manifest and consumed by M05 (RadioMapSolver arguments)
 ray_tracing:
-  max_depth: 12              # M05 sweep (calibrated walls): depth 8 -> 12 = +4.7 pt coverage at 1e8; 16/20 pending
+  max_depth: 12              # scene default; simulations use 16 (configs/simulation.yaml). Kept at 12 so the
+                             # reference scene id stays scn_d719cadfe810 (ray settings are part of the scene hash)
   samples_per_tx: 100000000  # 1e8 = 16 s on the CPU; use repeats (configs/simulation.yaml) beyond that
   los: true
   specular_reflection: true

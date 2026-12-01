@@ -50,15 +50,23 @@ a `FAILED` record with the error, saved like a successful one.
   single-wall validation, real building (NOT RUN without a scene).
 - Mutation check: 17 deliberate breaks, 17 caught.
 
-## Acceptance (to be filled from the user's machine)
+## Acceptance (measured on the user's machine, 2026-12-01, Sionna RT 2.2.0, LLVM)
 | Criterion | Evidence | Status |
 |---|---|---|
-| Small real Sionna RT simulation produces a valid radio map | integration tests + `run_simulation.py` | pending |
-| Metrics defined, units explicit, cross-checked | Friis test, rss cross-check | pending |
-| Metadata complete, save/reload, reproduction | unit + integration | unit PASS (sandbox) |
-| Failures detected and recorded | unit + integration | unit PASS (sandbox) |
-| Wall model quantified | `validate_radio_model.py` | pending |
-| GPU backend | `setup_optix_wsl.sh`, `check_gpu.py`, `compare_backends.py`, `test_sionna_probe.py::cuda` | pending |
+| Small real Sionna RT simulation produces a valid radio map | integration tests (10/10) + real building runs | PASS |
+| Metrics defined, units explicit, cross-checked | Friis: median -0.004 dB, max 0.008 dB; P_tx+PG vs Sionna rss < 0.1 dB | PASS |
+| Wall model quantified and corrected | full = 2.0x; calibrated vs ITU-R P.2040 within 0.02 dB (4 materials) | PASS |
+| Metadata complete, save/reload, reproduction | unit + integration (same seed and backend) | PASS |
+| Failures detected and recorded (FAILED vs BLOCKED) | unit + integration | PASS |
+| Converged in depth and rays, with uncertainty | depth 12/16/20: 89.8 / 90.8 / 90.9 %; reference 5 seeds | PASS |
+| GPU backend | OptiX not available in WSL2; setup script ready, not run | BLOCKED (optional) |
+
+### Reference simulation (M06 ground truth, SIMULATED)
+`sim_20261201T171333550686_eab987a3` - scene `scn_d719cadfe810` (BuildingBIMModel, Entry Level, AP_001 Lobby 102
+(11.68, 25.85, 2.5) m, 20 dBm, 5 GHz, calibrated walls), depth 16, 1e8 rays x 5 seeds (42-46), LLVM, solver 101 s.
+6480 indoor cells, 100 % reached. Best Prx median -61.7 dBm (p10 -81.4, p90 -45.5). Coverage >= -67 / -75 / -82 dBm:
+59.4 % [58.9..60.2], 76.7 % [74.9..79.3], 91.0 % [88.2..93.2] (Monte-Carlo +-2 SE only). Standard error of best Prx:
+median 0.092 dB, p90 0.845 dB. Materials are assumptions: these are model results, not a prediction of the real building.
 
 ## Revision r2 (2026-12-01) - first run on the user's machine
 - 379 passed, 1 failed: `test_physics_validation_free_space_and_single_wall` - Sionna `ValueError: Name 'wall' is
