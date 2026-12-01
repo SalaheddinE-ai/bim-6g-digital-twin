@@ -81,3 +81,16 @@ a `FAILED` record with the error, saved like a successful one.
   (1e7, depth 12); AP in Lobby 102: 60.2% to 94.3%. Coverage >= -82 dBm changes < 1 point from depth 8 to 12 but
   +10 points from 1e6 to 1e7 samples -> defaults depth 8, 1e7 samples; sweep now 1e7/3e7/1e8 with a convergence column.
 
+## Revision r4 (2026-12-01) - repeats and Monte-Carlo uncertainty
+- Results r3 (user's machine, LLVM): validation solid_calibrated vs ITU-R P.2040: concrete 24.689/24.683, plasterboard
+  4.560/4.573, wood 1.324/1.320, glass 2.869/2.887 dB. Sweep, Lobby AP, calibrated walls: coverage >= -82 dBm
+  79.6% (1e7, depth 8) ... 89.5% (1e8, depth 12); +1.8 to +1.9 points from 3e7 to 1e8, +4.7 points from depth 8 to 12;
+  median best Prx -61.6 dBm stable at depth 12; 1e8 rays at depth 12 = 16.3 s.
+- New: `SimulationSettings.repeats` (1-50), `SimulationRecord.seeds`, arrays `path_gain_repeats`, `path_gain_sem_db`,
+  `seeds`; summary `repeats`, `sem_db_median/p90`, `coverage_interval`, `coverage_by_repeats`,
+  `indoor_cells_partial_signal`; issue `SINGLE_REPEAT`; `--repeats` in run_simulation.py and sweep_simulation.py
+  (sweep shows the interval). Schema m05.v2. Scene defaults: depth 12, 1e8 samples.
+- Tests: unit +9 (mean/standard error incl. unknown-error cases, interval bounds, running-mean curve, engine storage and
+  report, single-repeat flag, reproducibility and seed sensitivity, bounds, a failing repeat fails the run);
+  integration +1 (real Sionna: seeds change the sample, finite small standard error, interval contains the estimate).
+  Mutation check: 6/6 (one missed at first - running mean - caught after adding a threshold-crossing test).

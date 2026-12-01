@@ -30,8 +30,8 @@ receiver_grid:
 
 # Recorded in the manifest and consumed by M05 (RadioMapSolver arguments)
 ray_tracing:
-  max_depth: 8
-  samples_per_tx: 10000000
+  max_depth: 12              # M05 sweep (calibrated walls): depth 8 -> 12 = +4.7 pt coverage at 1e8; 16/20 pending
+  samples_per_tx: 100000000  # 1e8 = 16 s on the CPU; use repeats (configs/simulation.yaml) beyond that
   los: true
   specular_reflection: true
   diffuse_reflection: false

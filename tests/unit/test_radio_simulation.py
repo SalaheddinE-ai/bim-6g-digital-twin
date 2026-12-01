@@ -360,3 +360,114 @@ def test_validation_scenes_have_unique_sionna_names(tmp_path):
            '<shape type="ply" id="mesh-wall"/></scene>')
     with pytest.raises(ValueError, match="name clash"):
         check_sionna_names(old)
+
+
+# ----------------------------------------------------------------- repeats + uncertainty (M05 r4)
+def test_combine_repeats_mean_and_standard_error():
+    from modules.radio.metrics import DB_PER_LN, combine_repeats
+
+    runs = [np.full((1, 1, 2), v) for v in (1e-6, 2e-6, 3e-6)]
+    runs[0][0, 0, 1] = runs[1][0, 0, 1] = runs[2][0, 0, 1] = 0.0
+    mean, sem_db = combine_repeats(runs)
+    assert mean[0, 0, 0] == pytest.approx(2e-6) and mean[0, 0, 1] == 0.0
+    sem = np.std([1e-6, 2e-6, 3e-6], ddof=1) / np.sqrt(3)
+    assert sem_db[0, 0, 0] == pytest.approx(DB_PER_LN * sem / 2e-6)
+    assert np.isnan(sem_db[0, 0, 1])  # no ray in any repeat: no error estimate
+    m1, s1 = combine_repeats(runs[:1])
+    assert np.array_equal(m1, runs[0]) and np.isnan(s1).all()  # one repeat: error UNKNOWN, not 0
+    with pytest.raises(SimulationResultError):
+        combine_repeats([])
+
+
+def test_coverage_interval_bounds():
+    from modules.radio.metrics import coverage_interval
+
+    best = np.array([[-80.0, -83.0, -70.0, -np.inf]])
+    sem = np.array([[1.5, 1.0, 0.1, np.nan]])
+    region = np.ones((1, 4), bool)
+    lo, hi = coverage_interval(best, sem, region, (-82.0,))["-82"]
+    # -80 +-3 straddles -82 -> possibly; -83 +-2 reaches -81 -> possibly; -70 surely; no-signal never
+    assert lo == pytest.approx(1 / 4) and hi == pytest.approx(3 / 4)
+    lo1, hi1 = coverage_interval(best, np.full((1, 4), np.nan), region, (-82.0,))["-82"]
+    assert lo1 == hi1 == pytest.approx(2 / 4)  # unknown error -> degenerate interval at the point value
+
+
+def noisy_solver(scene_dir, manifest, rt, backend):
+    """TEST-ONLY: Friis x seed-dependent multiplicative noise; emulates Monte-Carlo scatter."""
+    out = analytic_solver(scene_dir, manifest, rt, backend)
+    rng = np.random.default_rng(rt.seed)
+    out.path_gain = out.path_gain * rng.uniform(0.7, 1.3, out.path_gain.shape)
+    return out
+
+
+def test_engine_repeats_average_store_and_report(scene):
+    storage, _ = scene
+    res = SimulationEngine(storage, solver=noisy_solver).run(
+        BID, settings=SimulationSettings(repeats=4, ray_tracing={"seed": 10}))
+    r = res.record
+    assert res.ok and r.seeds == [10, 11, 12, 13]
+    _, arr = st.load_simulation(storage, r.simulation_id)
+    assert arr["path_gain_repeats"].shape[0] == 4 and arr["seeds"].tolist() == [10, 11, 12, 13]
+    np.testing.assert_allclose(arr["path_gain"], arr["path_gain_repeats"].astype(np.float64).mean(0), rtol=1e-6)
+    s = r.summary
+    assert s.repeats == 4 and s.sem_db_median is not None and 0 < s.sem_db_median < 3
+    lo, hi = s.coverage_interval["-82"]
+    assert lo <= s.coverage_fraction["-82"] <= hi
+    assert len(s.coverage_by_repeats["-82"]) == 4
+    assert s.coverage_by_repeats["-82"][-1] == pytest.approx(s.coverage_fraction["-82"])
+    assert s.rss_crosscheck_max_abs_db is None  # Sionna rss is per run, not for the mean
+    assert "surely..possibly" in (res.sim_dir / "report.md").read_text()
+
+
+def test_engine_single_repeat_flags_unknown_error(scene):
+    storage, _ = scene
+    r = SimulationEngine(storage, solver=noisy_solver).run(BID).record
+    assert r.seeds == [r.ray_tracing.seed] and r.summary.repeats == 1 and r.summary.coverage_interval == {}
+    assert "SINGLE_REPEAT" in {i.code for i in r.issues}
+
+
+def test_repeats_reproducible_and_seed_sensitive(scene):
+    storage, _ = scene
+    eng = SimulationEngine(storage, solver=noisy_solver)
+    first = eng.run(BID, settings=SimulationSettings(repeats=3))
+    new, cmp = eng.reproduce(first.record.simulation_id)
+    assert new.record.seeds == first.record.seeds and cmp["abs_diff_db_max"] == 0.0
+    other = eng.run(BID, settings=SimulationSettings(repeats=3, ray_tracing={"seed": 99}))
+    _, a = st.load_simulation(storage, first.record.simulation_id)
+    _, b = st.load_simulation(storage, other.record.simulation_id)
+    assert not np.allclose(a["path_gain"], b["path_gain"])
+
+
+def test_repeats_bounds():
+    with pytest.raises(ValidationError):
+        SimulationSettings(repeats=0)
+    with pytest.raises(ValidationError):
+        SimulationSettings(repeats=1000)
+
+
+def test_failure_in_any_repeat_fails_the_simulation(scene):
+    storage, _ = scene
+    calls = {"n": 0}
+
+    def flaky(scene_dir, manifest, rt, backend):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("repeat 2 crashed")
+        return noisy_solver(scene_dir, manifest, rt, backend)
+
+    r = SimulationEngine(storage, solver=flaky).run(BID, settings=SimulationSettings(repeats=3)).record
+    assert r.status == "FAILED" and "repeat 2 crashed" in r.error
+
+
+def test_coverage_by_cumulative_repeats_is_a_running_mean():
+    from modules.radio.metrics import coverage_by_cumulative_repeats
+
+    # one TX at 0 dBm, two cells; threshold -82 dBm  <=> path gain 10**-8.2
+    t = 10 ** -8.2
+    runs = [np.array([[[2 * t, 0.5 * t]]]), np.array([[[0.2 * t, 0.5 * t]]]), np.array([[[0.2 * t, 2.5 * t]]])]
+    curve = coverage_by_cumulative_repeats(runs, [0.0], np.ones((1, 2), bool), (-82.0,))["-82"]
+    # running means: cell0 2t, 1.1t, 0.8t -> in, in, out ; cell1 0.5t, 0.5t, 1.17t -> out, out, in
+    assert curve == [0.5, 0.5, 0.5]
+    curve2 = coverage_by_cumulative_repeats(runs[:2] + [np.array([[[2 * t, 2.5 * t]]])], [0.0],
+                                            np.ones((1, 2), bool), (-82.0,))["-82"]
+    assert curve2 == [0.5, 0.5, 1.0]  # (2+0.2+2)/3 = 1.4t in, (0.5+0.5+2.5)/3 = 1.17t in

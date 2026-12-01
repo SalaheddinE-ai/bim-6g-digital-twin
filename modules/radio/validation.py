@@ -25,7 +25,12 @@ from pathlib import Path
 
 import numpy as np
 
-from modules.scene.p2040 import ITU_P2040_ABCD, calibrated_thickness, permittivity, slab_loss_db  # noqa: F401
+from modules.scene.p2040 import (  # noqa: F401
+    ITU_P2040_ABCD,
+    calibrated_thickness,
+    permittivity,
+    slab_loss_db,
+)
 from modules.scene.ply_io import write_ply
 from modules.scene.testing import box
 from modules.scene.xml_writer import check_sionna_names

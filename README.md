@@ -85,6 +85,7 @@ python scripts/run_simulation.py --samples 5000000 --max-depth 6
 python scripts/run_simulation.py --reproduce <simulation_id>
 python scripts/validate_radio_model.py                 # Friis + single-wall checks vs ITU-R P.2040
 python scripts/sweep_simulation.py                     # convergence: 1e7/3e7/1e8 samples x depth 8/12
+python scripts/run_simulation.py --repeats 5           # 5 seeds averaged: per-cell error + coverage interval
 # -> storage/simulations/<building_id>/<simulation_id>/{simulation.json, radiomap.npz, report.md, radiomap.png}
 pytest tests/unit/test_radio_simulation.py tests/integration/test_radio_simulation.py -v -rs
 ```

@@ -17,5 +17,8 @@ ray_tracing:             # null = keep the scene value (configs/scene.yaml ray_t
 # Coverage = share of indoor cells whose best received power >= threshold.
 # Thresholds are configurable analysis criteria (common Wi-Fi design targets), not requirements.
 coverage_thresholds_dbm: [-67, -75, -82]
+# Independent runs (seeds seed, seed+1, ...) averaged: = repeats x samples_per_tx rays at the memory of one
+# run, plus a per-cell Monte-Carlo standard error and a coverage interval. Use >= 3 for reference maps (M06).
+repeats: 1
 min_indoor_signal_fraction: 0.5   # WARNING below this share of indoor cells reached by any ray
 max_cells: 500000

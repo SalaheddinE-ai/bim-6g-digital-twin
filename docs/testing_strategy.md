@@ -99,3 +99,7 @@ first-principles permittivity test.
 **Mutation check (M04 r4 wall model):** 8 breaks (calibrated silently = half, bisection inverted, single face counted,
 default full, XML keeps nominal thickness, oblique errors dropped, metal calibrated, TE reflection sign). 8 caught.
 
+**Mutation check (M05 r4 repeats):** 6 breaks (SE without sqrt(k), mean->max, same seed every repeat, lower bound =
+upper bound, running mean not cumulative, unknown error treated as 0). 6 caught. Full M05 + wall-model set: 31/31.
+**Lesson (M05 r4):** mutation runs must disable Python bytecode caching (`python -B`, `PYTHONDONTWRITEBYTECODE=1`): a
+same-size mutation restored within the same second left a stale `.pyc` that kept the mutant alive in later runs.

@@ -57,3 +57,19 @@ Default `calibrated`: per-face thickness d_eff with 2 L(d_eff) = L(d) at normal 
 Exact at normal incidence; residual (TE, 5 GHz) at 45 deg: concrete +1.0, plasterboard -0.4, wood -0.2, glass -1.8 dB;
 at 60 deg up to -3.4 dB (glass). Reflections from the front face use the per-face thickness and are not yet
 validated against P.2040 reflection coefficients.
+
+## Monte-Carlo uncertainty and repeats (M05 r4)
+`RadioMapSolver` estimates each cell by shooting `samples_per_tx` random rays; results converge slowly at weak,
+deep cells (user's machine, calibrated walls, Lobby AP: coverage >= -82 dBm still +1.8 points from 3e7 to 1e8 rays,
+and +4.7 points from depth 8 to 12). Rays are traced in one batch, so memory grows with `samples_per_tx`.
+
+`repeats: k` runs the same simulation with seeds s, s+1, ..., s+k-1 and averages the linear path gain: the mean of k
+independent unbiased estimates = one estimate with k x samples_per_tx rays, at the memory cost of one run.
+Per cell, the standard error of that mean is converted to dB with the delta method (4.343 SE / mean) and stored as
+`path_gain_sem_db`. Coverage is reported with an interval: *surely covered* (P - 2 SE >= T) to *possibly covered*
+(P + 2 SE >= T), ~95% under a normal approximation; cells without any ray are never covered. With `repeats: 1` the
+Monte-Carlo error is UNKNOWN (not zero) and no interval is given. `coverage_by_repeats` is the coverage of the running
+mean after 1..k repeats (a convergence curve inside one simulation). Cells reached in some repeats but not all are
+counted (`indoor_cells_partial_signal`): a non-zero value means the result is still sampling-limited.
+
+Note: the interval covers Monte-Carlo noise only - not material, geometry, depth-truncation or model errors.

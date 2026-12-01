@@ -86,7 +86,8 @@
 
 36. Results are simulations on assumed materials, uncalibrated against measurements (M06 adds measurements).
 37. Monte-Carlo radio maps: cells far behind several walls may receive no ray at the configured depth/samples; they
-    are reported as "no signal", which is not the same as "no coverage". Check `indoor_signal_fraction`.
+    are reported as "no signal", which is not the same as "no coverage". Check `indoor_signal_fraction`, use
+    `repeats >= 3` to get a per-cell standard error and a coverage interval (Monte-Carlo noise only).
 38. Solid-wall double counting (#30) measured as exactly 2.0x and corrected in M04 r4 by a calibrated per-face
     thickness (exact at normal incidence only). Results produced before r4 (`wall_model: full`) overestimate wall loss.
 39. Only the M04 receiver plane (one storey, one height); no 3D/volumetric maps, no per-receiver CIR, no SINR model
@@ -99,4 +100,5 @@
 43. Calibrated wall model: residual transmission error grows with incidence angle (45 deg: up to 1.8 dB, 60 deg: up to
     3.4 dB for glass at 5 GHz, TE); reflection from solids is not validated; calibration assumes single-material walls
     (composite walls use the M02 priority class only).
+44. Depth convergence beyond 12 interactions not yet established on the real building (sweep 12/16/20 pending).
 

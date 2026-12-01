@@ -33,8 +33,12 @@ from . import storage as st
 from .masks import compute_masks
 from .metrics import (
     SimulationResultError,
+    best_sem_db,
     best_tx,
+    combine_repeats,
     compare_maps,
+    coverage_by_cumulative_repeats,
+    coverage_interval,
     received_power_dbm,
     summarize,
     validate_path_gain,
@@ -154,6 +158,7 @@ class SimulationEngine:
         started = _now()
         sim_id = f"sim_{datetime.now(UTC):%Y%m%dT%H%M%S%f}_{shash[:8]}"
         d = st.sim_dir(self.storage_root, building_id, sim_id)
+        seeds = [int(rt.seed) + k for k in range(settings.repeats)]
         record = SimulationRecord(
             simulation_id=sim_id,
             status="FAILED",
@@ -176,23 +181,36 @@ class SimulationEngine:
             software={"python": platform.python_version()},
             started_utc=started,
             reproduces=reproduces,
+            seeds=seeds,
         )
         issues: list[Issue] = []
         try:
-            out = self.solver(scene_dir, manifest, rt, settings.backend)
             g = manifest.receiver_grid
-            pg = validate_path_gain(
-                out.path_gain, len(manifest.transmitters), g.n_cells_y, g.n_cells_x
-            )
             centers = cell_centers(g)
-            if out.cell_centers is not None:
-                dev = float(
-                    np.max(np.abs(np.asarray(out.cell_centers)[..., :2] - centers[..., :2]))
+            runs: list[np.ndarray] = []
+            solver_s = 0.0
+            for k, seed in enumerate(seeds):
+                out = self.solver(
+                    scene_dir, manifest, rt.model_copy(update={"seed": seed}), settings.backend
                 )
-                if dev > 1e-3:
-                    raise SimulationResultError(
-                        f"solver cell centres deviate {dev:.4f} m from the M04 grid"
+                runs.append(
+                    validate_path_gain(
+                        out.path_gain, len(manifest.transmitters), g.n_cells_y, g.n_cells_x
                     )
+                )
+                solver_s += out.seconds
+                if out.cell_centers is not None:
+                    dev = float(
+                        np.max(np.abs(np.asarray(out.cell_centers)[..., :2] - centers[..., :2]))
+                    )
+                    if dev > 1e-3:
+                        raise SimulationResultError(
+                            f"solver cell centres deviate {dev:.4f} m from the M04 grid (repeat {k})"
+                        )
+                log.info(
+                    "simulation %s repeat %d/%d (seed %d) done", sim_id, k + 1, len(seeds), seed
+                )
+            pg, sem_db = combine_repeats(runs)
             masks = compute_masks(manifest, scene_dir)
             if not masks.spaces_available:
                 issues.append(
@@ -220,8 +238,41 @@ class SimulationEngine:
                 masks.indoor,
                 masks.obstacle,
                 settings.coverage_thresholds_dbm,
-                out.rss_w,
+                out.rss_w if len(runs) == 1 else None,  # Sionna rss is per run; the mean has none
             )
+            prx = received_power_dbm(pg, p_tx)
+            region = masks.indoor & ~masks.obstacle
+            if len(runs) > 1:
+                bsem = best_sem_db(prx, sem_db)
+                sig = region & np.isfinite(np.max(prx, axis=0)) & np.isfinite(bsem)
+                reached = np.stack(
+                    [np.isfinite(np.max(received_power_dbm(r, p_tx), axis=0)) for r in runs]
+                )
+                summary = summary.model_copy(
+                    update=dict(
+                        repeats=len(runs),
+                        sem_db_median=float(np.median(bsem[sig])) if sig.any() else None,
+                        sem_db_p90=float(np.percentile(bsem[sig], 90)) if sig.any() else None,
+                        coverage_interval=coverage_interval(
+                            np.max(prx, axis=0), bsem, region, settings.coverage_thresholds_dbm
+                        ),
+                        coverage_by_repeats=coverage_by_cumulative_repeats(
+                            runs, p_tx, region, settings.coverage_thresholds_dbm
+                        ),
+                        indoor_cells_partial_signal=int(
+                            np.sum(region & reached.any(0) & ~reached.all(0))
+                        ),
+                    )
+                )
+            else:
+                issues.append(
+                    Issue(
+                        severity="INFO",
+                        code="SINGLE_REPEAT",
+                        message="repeats=1: Monte-Carlo error unknown (use repeats >= 3 for "
+                        "reference maps and coverage intervals)",
+                    )
+                )
             if summary.indoor_signal_fraction < settings.min_indoor_signal_fraction:
                 issues.append(
                     Issue(
@@ -244,7 +295,6 @@ class SimulationEngine:
                         f"{summary.rss_crosscheck_max_abs_db:.2f} dB",
                     )
                 )
-            prx = received_power_dbm(pg, p_tx)
             st.save_arrays(
                 d,
                 path_gain=pg,
@@ -254,7 +304,12 @@ class SimulationEngine:
                 indoor=masks.indoor,
                 obstacle=masks.obstacle,
                 tx_ids=np.array(tx_ids),
-                rss_w=out.rss_w if out.rss_w is not None and out.rss_w.shape == pg.shape else None,
+                rss_w=out.rss_w
+                if len(runs) == 1 and out.rss_w is not None and out.rss_w.shape == pg.shape
+                else None,
+                path_gain_sem_db=sem_db.astype(np.float32) if len(runs) > 1 else None,
+                path_gain_repeats=np.stack(runs).astype(np.float32) if len(runs) > 1 else None,
+                seeds=np.array(seeds),
             )
             outputs = {"radiomap": st.ARRAYS, "report": "report.md"}
             if _save_png(d / "radiomap.png", prx, masks.indoor, manifest):
@@ -264,7 +319,7 @@ class SimulationEngine:
                     status="COMPLETED",
                     variant=out.variant,
                     software={**record.software, **out.software},
-                    solver_seconds=out.seconds,
+                    solver_seconds=round(solver_s, 3),
                     summary=summary,
                     outputs=outputs,
                 )
@@ -386,10 +441,6 @@ def render_report(r: SimulationRecord) -> str:
             f"- Indoor cells with signal: {s.indoor_cells_with_signal} ({s.indoor_signal_fraction:.1%})",
             f"- Best received power (dBm): {_fmt(s.best_received_power_dbm)}",
             "",
-            "| threshold (dBm) | coverage (share of indoor cells) |",
-            "|---:|---:|",
-            *[f"| {k} | {v:.1%} |" for k, v in s.coverage_fraction.items()],
-            "",
             "| TX | P_tx (dBm) | cells with signal | path gain dB | best server cells |",
             "|---|---:|---:|---|---:|",
             *[
@@ -399,6 +450,25 @@ def render_report(r: SimulationRecord) -> str:
             ],
             "",
             f"- RSS cross-check (ours vs Sionna rss): max |diff| = {s.rss_crosscheck_max_abs_db} dB",
+            f"- Repeats (seeds {r.seeds}): {s.repeats}; Monte-Carlo standard error of best Prx: median "
+            f"{s.sem_db_median if s.sem_db_median is None else round(s.sem_db_median, 3)} dB, p90 "
+            f"{s.sem_db_p90 if s.sem_db_p90 is None else round(s.sem_db_p90, 3)} dB; indoor cells reached in "
+            f"only some repeats: {s.indoor_cells_partial_signal}",
+            "",
+            "| threshold (dBm) | coverage | surely..possibly covered (+-2 SE) | coverage after 1..k repeats |",
+            "|---:|---:|---|---|",
+            *[
+                f"| {k} | {v:.1%} | "
+                + (
+                    f"{s.coverage_interval[k][0]:.1%} .. {s.coverage_interval[k][1]:.1%}"
+                    if k in s.coverage_interval
+                    else "n/a (1 repeat)"
+                )
+                + " | "
+                + (", ".join(f"{c:.1%}" for c in s.coverage_by_repeats.get(k, [])) or "-")
+                + " |"
+                for k, v in s.coverage_fraction.items()
+            ],
         ]
     if r.issues:
         L += [

@@ -148,3 +148,80 @@ def friis_path_gain(distance_m: np.ndarray, frequency_hz: float) -> np.ndarray:
     """Free-space path gain (lambda / (4 pi d))^2 for 0 dBi antennas (validation reference)."""
     lam = 299_792_458.0 / frequency_hz
     return (lam / (4.0 * np.pi * np.asarray(distance_m, dtype=np.float64))) ** 2
+
+
+# ---------------------------------------------------------------------------- repeats (M05 r4)
+DB_PER_LN = 10.0 / np.log(10.0)  # 4.343 dB per unit relative change
+
+
+def combine_repeats(pgs: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """Average k independent Monte-Carlo path-gain maps (different seeds, same everything else).
+
+    Returns (mean [linear], sem_db). The mean of k independent unbiased estimates is the estimate
+    for k x samples_per_tx rays. sem_db = standard error of that mean, converted to dB with the
+    delta method (4.343 * sem / mean); NaN where k < 2 or the mean is 0 (no ray in any repeat).
+    """
+    if not pgs:
+        raise SimulationResultError("no repeat to combine")
+    stack = np.stack([np.asarray(p, dtype=np.float64) for p in pgs])
+    if len({p.shape for p in stack}) != 1:
+        raise SimulationResultError("repeats have different shapes")
+    mean = stack.mean(axis=0)
+    sem_db = np.full(mean.shape, np.nan)
+    k = stack.shape[0]
+    if k >= 2:
+        sem = stack.std(axis=0, ddof=1) / np.sqrt(k)
+        ok = mean > 0
+        sem_db[ok] = DB_PER_LN * sem[ok] / mean[ok]
+    return mean, sem_db
+
+
+def best_sem_db(prx_dbm: np.ndarray, sem_db: np.ndarray) -> np.ndarray:
+    """Standard error (dB) of the strongest TX per cell."""
+    idx = np.clip(best_tx(prx_dbm), 0, None)
+    return np.take_along_axis(sem_db, idx[None], axis=0)[0]
+
+
+def coverage_interval(
+    best_prx_dbm: np.ndarray,
+    best_sem: np.ndarray,
+    region: np.ndarray,
+    thresholds_dbm,
+    z: float = 2.0,
+) -> dict[str, tuple[float, float]]:
+    """Per threshold: (share of region cells covered beyond doubt, share possibly covered).
+
+    A cell counts as surely covered if P - z*sem >= T, possibly covered if P + z*sem >= T
+    (z = 2: ~95% under a normal approximation of the Monte-Carlo error). Cells without signal are
+    never covered. With one repeat (sem NaN) both bounds equal the point estimate: the Monte-Carlo
+    error is then UNKNOWN, not zero.
+    """
+    n = int(region.sum())
+    sig = region & np.isfinite(best_prx_dbm)
+    s = np.where(np.isfinite(best_sem), best_sem, 0.0)
+    out = {}
+    for t in thresholds_dbm:
+        if n == 0:
+            out[f"{t:g}"] = (0.0, 0.0)
+            continue
+        lo = np.sum(sig & (best_prx_dbm - z * s >= t)) / n
+        hi = np.sum(sig & (best_prx_dbm + z * s >= t)) / n
+        out[f"{t:g}"] = (float(lo), float(hi))
+    return out
+
+
+def coverage_by_cumulative_repeats(
+    pgs: list[np.ndarray], tx_power_dbm, region: np.ndarray, thresholds_dbm
+) -> dict[str, list[float]]:
+    """Coverage of the running mean after 1, 2, ..., k repeats: a convergence curve in one run."""
+    out: dict[str, list[float]] = {f"{t:g}": [] for t in thresholds_dbm}
+    n = int(region.sum())
+    acc = np.zeros_like(np.asarray(pgs[0], dtype=np.float64))
+    for j, p in enumerate(pgs, start=1):
+        acc += p
+        best = np.max(received_power_dbm(acc / j, tx_power_dbm), axis=0)
+        for t in thresholds_dbm:
+            out[f"{t:g}"].append(
+                float(np.sum(region & np.isfinite(best) & (best >= t)) / n) if n else 0.0
+            )
+    return out

@@ -53,6 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--backend", choices=["auto", "cuda", "llvm"])
     ap.add_argument("--samples", type=int, help="override samples_per_tx")
     ap.add_argument("--max-depth", type=int, help="override max_depth")
+    ap.add_argument(
+        "--repeats", type=int, help="independent seeds averaged (>= 3 gives an uncertainty)"
+    )
     ap.add_argument("--reproduce", metavar="SIM_ID", help="re-run a stored simulation and compare")
     args = ap.parse_args(argv)
     storage = Path(args.storage)
@@ -71,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.max_depth is not None:
                 rt["max_depth"] = args.max_depth
             data["ray_tracing"] = rt
+            if args.repeats:
+                data["repeats"] = args.repeats
             settings = SimulationSettings.model_validate(data)
             res = eng.run(args.building_id or _detect_building(storage), args.scene_id, settings)
     except SionnaUnavailable as exc:
@@ -104,10 +109,16 @@ def main(argv: list[str] | None = None) -> int:
         )
         if b.n:
             print(f"best Prx    : median {b.median:.1f} dBm (p10 {b.p10:.1f}, p90 {b.p90:.1f})")
-        print(
-            "coverage    : "
-            + ", ".join(f">= {k} dBm: {v:.1%}" for k, v in s.coverage_fraction.items())
-        )
+        cells = []
+        for k, v in s.coverage_fraction.items():
+            iv = s.coverage_interval.get(k)
+            cells.append(f">= {k} dBm: {v:.1%}" + (f" [{iv[0]:.1%}..{iv[1]:.1%}]" if iv else ""))
+        print("coverage    : " + ", ".join(cells))
+        if s.repeats > 1 and s.sem_db_median is not None:
+            print(
+                f"uncertainty : {s.repeats} repeats (seeds {r.seeds}); standard error of best Prx median "
+                f"{s.sem_db_median:.3f} dB, p90 {s.sem_db_p90:.3f} dB; [..] = surely..possibly covered (+-2 SE)"
+            )
     for i in r.issues:
         print(f"  {i.severity:7s} {i.code}: {i.message}")
     print(f"output      : {res.sim_dir}")

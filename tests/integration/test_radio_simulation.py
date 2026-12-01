@@ -187,3 +187,18 @@ def test_p2040_table_matches_installed_sionna():
         checked += 1
     assert checked >= 7
 
+
+def test_real_repeats_give_uncertainty(synthetic):
+    """Sionna: 3 seeds averaged; seeds really change the Monte-Carlo sample; the error is finite and small."""
+    storage, res = synthetic
+    r = SimulationEngine(storage).run(BID, settings=SimulationSettings(
+        repeats=3, ray_tracing={"samples_per_tx": 1_000_000, "max_depth": 3})).record
+    assert r.status == "COMPLETED", r.error
+    _, arr = st.load_simulation(storage, r.simulation_id)
+    reps = arr["path_gain_repeats"]
+    assert reps.shape[0] == 3 and not np.allclose(reps[0], reps[1])  # seeds are used by the solver
+    s = r.summary
+    assert s.sem_db_median is not None and 0 < s.sem_db_median < 1.0, s
+    lo, hi = s.coverage_interval["-82"]
+    assert lo <= s.coverage_fraction["-82"] <= hi
+

@@ -69,6 +69,9 @@ class SimulationSettings(_Strict):
     ray_tracing: RayTracingOverride = RayTracingOverride()
     coverage_thresholds_dbm: tuple[float, ...] = (-67.0, -75.0, -82.0)
     min_indoor_signal_fraction: float = Field(0.5, ge=0.0, le=1.0)  # below -> WARNING
+    # Independent runs with seeds seed, seed+1, ... averaged (= repeats x samples_per_tx rays at the memory
+    # cost of one run) and used to estimate the Monte-Carlo standard error per cell.
+    repeats: int = Field(1, ge=1, le=50)
     max_cells: int = Field(500_000, ge=1)
 
     @field_validator("coverage_thresholds_dbm")
@@ -115,6 +118,13 @@ class SimulationSummary(BaseModel):
     coverage_fraction: dict[str, float]  # threshold (dBm, as str) -> fraction of indoor cells
     per_tx: list[TxSummary]
     rss_crosscheck_max_abs_db: float | None = None  # ours vs Sionna RadioMap.rss (W)
+    # Monte-Carlo uncertainty (M05 r4) - meaningful only with repeats >= 2
+    repeats: int = 1
+    sem_db_median: float | None = None  # median standard error (dB) of best Prx, indoor cells with signal
+    sem_db_p90: float | None = None
+    coverage_interval: dict[str, tuple[float, float]] = {}  # threshold -> (surely, possibly) covered
+    coverage_by_repeats: dict[str, list[float]] = {}  # coverage of the running mean after 1..k repeats
+    indoor_cells_partial_signal: int = 0  # reached in some repeats but not all: sampling-limited cells
 
 
 class Issue(BaseModel):
@@ -130,7 +140,7 @@ class SimulationRecord(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: str = "m05.v1"
+    schema_version: str = "m05.v2"
     simulation_id: str
     status: Literal["COMPLETED", "FAILED"]
     data_kind: str = DATA_KIND
@@ -162,3 +172,4 @@ class SimulationRecord(BaseModel):
     issues: list[Issue] = []
     error: str | None = None
     reproduces: str | None = None  # simulation_id this run re-executed
+    seeds: list[int] = []  # one per repeat
