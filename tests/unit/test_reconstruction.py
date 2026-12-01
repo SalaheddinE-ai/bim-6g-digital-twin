@@ -254,3 +254,25 @@ def test_measurement_maps_to_the_cell_that_contains_it():
     cells = g.node_cells[idx].tolist()
     assert cells == [0, 0, 1, 2]  # (0.49,0.49) stays in cell 0 although it is closer to the cell corner
     assert rejected == {"outside_grid": 2, "outdoor_or_obstacle_cell": 1} and off == 0
+
+
+def test_experiment_fair_common_nodes_and_lambda_edge_warning(ref):
+    """r2: every (mode, lambda) is also scored on the SAME held-out nodes; a best lambda at the edge of the
+    tested range is flagged (the user's first run had lambda = 0.01, its minimum, best everywhere)."""
+    storage, sid = ref
+    es = ExperimentSettings(ratios=(0.05,), lambdas=(0.01, 0.1), wall_modes=("plain", "cut"), seeds=(0,),
+                            noise_std_db=(0.0,))
+    agg, d = ReconstructionEngine(storage).experiment(sid, es)
+    rows = json.loads((d / "experiment.json").read_text())["rows"]
+    common = {r["common_nodes"] for r in rows}
+    assert len(common) == 1  # one draw -> one common node set for every (mode, lambda)
+    n_common = common.pop()
+    held = rows[0]["nodes"] - rows[0]["n_measurements"]
+    cut_cov = min(r["graph_laplacian_coverage"] for r in rows if r["wall_mode"] == "cut")
+    assert n_common <= round(cut_cov * held) and n_common > 0
+    assert all(r["graph_laplacian_common_rmse_db"] is not None for r in rows)
+    assert len({r["nearest_measurement_common_rmse_db"] for r in rows}) == 1
+    rep = (d / "report.md").read_text()
+    assert "COMMON held-out nodes" in rep
+    best_lam = min(agg, key=lambda r: r["graph_laplacian_rmse_db"])["lambda"]
+    assert ("best lambda at the edge" in rep) == (best_lam in (0.01, 0.1))

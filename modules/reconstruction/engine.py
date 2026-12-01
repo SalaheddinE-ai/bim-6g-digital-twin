@@ -55,7 +55,7 @@ class ExperimentSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     ratios: tuple[float, ...] = (0.005, 0.01, 0.02, 0.05, 0.1, 0.2)
-    lambdas: tuple[float, ...] = (0.01, 0.1, 1.0, 10.0)
+    lambdas: tuple[float, ...] = (1e-5, 1e-4, 1e-3, 1e-2, 0.1, 1.0)
     wall_modes: tuple[Literal["plain", "weak", "cut"], ...] = ("plain", "weak", "cut")
     wall_alpha: float = Field(0.1, gt=0, le=1)
     seeds: tuple[int, ...] = (0, 1, 2)
@@ -299,6 +299,7 @@ class ReconstructionEngine:
                 for seed in es.seeds:
                     _, ms = sample_from_simulation(self.storage_root, simulation_id, ratio=ratio, seed=seed,
                                                    noise_std_db=noise, tx_id=tx_id, save=False)
+                    draw = []  # all (mode, lambda) estimates of this draw: same nodes, different edges
                     for mode in es.wall_modes:
                         for lam in es.lambdas:
                             s = ReconstructionSettings(lam=lam, wall_mode=mode, wall_alpha=es.wall_alpha)
@@ -310,6 +311,22 @@ class ReconstructionEngine:
                                          "reference_noise_rms_db": noise_rms,
                                          **{f"{m}_{k}": v for m, r in met.items() for k, v in r["held_out"].items()
                                             if k in ("rmse_db", "mae_db", "bias_db", "abs_p90_db", "coverage")}})
+                            draw.append((len(rows) - 1, x))
+                    # Fair comparison: every (mode, lambda) and the baselines on the SAME held-out nodes,
+                    # i.e. those every estimate of this draw covers (cut leaves unmeasured rooms out).
+                    ref = ctx.reference.ravel()[g.node_cells]
+                    common = np.ones(g.n_nodes, bool)
+                    common[idx] = False
+                    for _, x in draw:
+                        common &= np.isfinite(x)
+                    base = {"nearest_measurement": nearest_measurement(g, idx, vals), "global_mean": global_mean(g, idx, vals)}
+                    base_m = {k: error_metrics(v, ref, common) for k, v in base.items()}
+                    for ri, x in draw:
+                        e = error_metrics(x, ref, common)
+                        rows[ri]["common_nodes"] = int(common.sum())
+                        rows[ri]["graph_laplacian_common_rmse_db"] = e.get("rmse_db")
+                        for k, m in base_m.items():
+                            rows[ri][f"{k}_common_rmse_db"] = m.get("rmse_db")
         agg = aggregate_rows(rows)
         eid = f"exp_{datetime.now(UTC):%Y%m%dT%H%M%S}"
         d = self.storage_root / "reconstructions" / ctx.building_id / "experiments" / eid
@@ -338,7 +355,7 @@ def aggregate_rows(rows: list[dict]) -> list[dict]:
                "reference_noise_rms_db": grp[0]["reference_noise_rms_db"]}
         for f in grp[0]:
             if f.endswith(("_rmse_db", "_mae_db", "_bias_db", "_abs_p90_db", "_coverage")) or f in (
-                    "solver_seconds", "unobservable_nodes"):
+                    "solver_seconds", "unobservable_nodes", "common_nodes"):
                 v = np.array([g[f] for g in grp if g.get(f) is not None], dtype=float)
                 row[f] = float(v.mean()) if v.size else None
                 if f.endswith("_rmse_db") and v.size > 1:
@@ -380,7 +397,24 @@ def render_experiment(meta: dict, agg: list[dict]) -> str:
                  f"{_f(r.get('nearest_measurement_rmse_db'))} | {_f(r.get('global_mean_rmse_db'))} | "
                  f"{_f(r.get('graph_laplacian_mae_db'))} | {_f(r.get('graph_laplacian_bias_db'))} | "
                  f"{_f(r.get('graph_laplacian_coverage'), 3)} | {_f(r.get('reference_noise_rms_db'), 3)} |")
-    L += ["", "## Wall mode comparison (lambda = best per mode), RMSE graph (dB)", "",
+    lams = sorted({r["lambda"] for r in agg})
+    edge = sorted({r["lambda"] for r in best_rows(agg)} & {lams[0], lams[-1]}) if len(lams) > 1 else []
+    if edge:
+        L += ["", f"**WARNING - best lambda at the edge of the tested range ({', '.join(f'{v:g}' for v in edge)}):** "
+              f"the optimum may lie outside [{lams[0]:g}, {lams[-1]:g}]; widen `lambdas` before concluding."]
+    L += ["", "## Fair wall-mode comparison on COMMON held-out nodes (estimated by every mode), best lambda per mode",
+          "", "| noise | ratio | common nodes | " + " | ".join(meta["graph"].keys()) + " | nearest | mean |",
+          "|---:|---:|---:|" + "---:|" * (len(meta["graph"]) + 2)]
+    for k in sorted({(r["noise_std_db"], r["ratio"]) for r in agg}):
+        grp = [r for r in agg if (r["noise_std_db"], r["ratio"]) == k]
+        cells = []
+        for m in meta["graph"]:
+            vals = [r["graph_laplacian_common_rmse_db"] for r in grp if r["wall_mode"] == m
+                    and r.get("graph_laplacian_common_rmse_db") is not None]
+            cells.append(_f(min(vals)) if vals else "-")
+        L.append(f"| {k[0]:g} | {k[1]:g} | {int(grp[0].get('common_nodes') or 0)} | " + " | ".join(cells) +
+                 f" | {_f(grp[0].get('nearest_measurement_common_rmse_db'))} | {_f(grp[0].get('global_mean_common_rmse_db'))} |")
+    L += ["", "## Wall mode comparison on each mode's own covered nodes (lambda = best per mode), RMSE graph (dB)", "",
           "| noise | ratio | " + " | ".join(meta["graph"].keys()) + " |", "|---:|---:|" + "---:|" * len(meta["graph"])]
     for k in sorted({(r["noise_std_db"], r["ratio"]) for r in agg}):
         cells = []

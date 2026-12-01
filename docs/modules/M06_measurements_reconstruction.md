@@ -37,3 +37,15 @@ Method: `docs/reconstruction_methodology.md`. Decisions: `docs/decisions/ADR-M06
 | Graph construction, connectivity, boundary-aware behaviour | PASS (unit + real geometry plumbing) |
 | Reconstruction with synthetic data, missing measurements | PASS (unit) |
 | RMSE/MAE, error vs density on the real reference | pending (`reconstruction_experiment.py`) |
+
+## Revision r2 (2026-12-01) - first experiment on the user's machine, two design fixes
+Run `exp_20261201T173923` (reference `sim_20261201T171333550686_eab987a3`, 3 seeds, 20 s): 445 tests passed incl. the
+4 real-reference tests. Graph RMSE (held-out, best mode/lambda) falls from 8.00 dB (0.5 % measured) to 3.73 dB (20 %);
+nearest-measurement 12.07 -> 5.06 dB, global mean ~14 dB; 4 dB noise adds 0.3-0.8 dB. Reference noise RMS 0.55 dB.
+Two problems in the experiment design, fixed in r2 before any conclusion:
+1. Best lambda = 0.01 for every row = the smallest value tested -> optimum not bracketed. Grid widened to
+   1e-5 ... 1 (numerically checked on the real graph: finite, within the data range, fit -> data as lambda -> 0);
+   the report now warns when the best lambda is at an edge of the grid.
+2. `cut` errors were computed on fewer nodes (coverage 0.78 at 0.5 %) than `plain`/`weak` (1.0), excluding exactly
+   the unmeasured rooms -> unfair comparison. Every (mode, lambda) and both baselines are now also scored on the
+   COMMON held-out nodes of each draw (estimated by every mode); the report shows that table first.

@@ -37,3 +37,9 @@ p50/p90/p95/max, coverage (share of requested nodes with an estimate). Two basel
 measurement (Euclidean, ignores walls) and global mean. Experiments sweep measurement ratio x lambda x wall mode x
 noise, averaged over seeds; the best (mode, lambda) per ratio is reported next to the baselines, together with the
 RMS Monte-Carlo standard error of the reference on the held-out nodes: errors below that level are not resolvable.
+
+## Fair comparison (r2)
+Methods that leave nodes unestimated (`cut`) cannot be ranked against full-coverage methods on their own covered
+nodes. Each experiment draw therefore also scores every (mode, lambda) and both baselines on the common held-out
+nodes estimated by all of them; coverage is always reported next to the error. A best hyper-parameter at the edge
+of the tested grid is flagged as not bracketed.
