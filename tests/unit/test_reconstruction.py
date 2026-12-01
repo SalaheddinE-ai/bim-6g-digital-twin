@@ -275,4 +275,35 @@ def test_experiment_fair_common_nodes_and_lambda_edge_warning(ref):
     rep = (d / "report.md").read_text()
     assert "COMMON held-out nodes" in rep
     best_lam = min(agg, key=lambda r: r["graph_laplacian_rmse_db"])["lambda"]
-    assert ("best lambda at the edge" in rep) == (best_lam in (0.01, 0.1))
+    flagged = "best lambda at the edge" in rep or "lambda -> 0 limit" in rep
+    assert flagged == (best_lam in (0.01, 0.1))
+
+
+def test_lambda_lower_edge_limit_note_vs_warning():
+    from modules.reconstruction.engine import render_experiment
+
+    meta = {"experiment_id": "e", "reference_simulation_id": "s", "reference_label": "L", "measurements_label": "M",
+            "graph": {"weak": {"nodes": 1, "edges": 1, "components": 1, "wall_crossing_edges_kept": 0,
+                               "wall_crossing_edges_removed": 0}}, "seconds": 0}
+
+    def rows(rmse_small, rmse_next):
+        base = {"noise_std_db": 0.0, "ratio": 0.1, "wall_mode": "weak", "n_measurements": 1, "nodes": 1,
+                "reference_noise_rms_db": 0.5, "common_nodes": 1}
+        return [dict(base, **{"lambda": 1e-5, "graph_laplacian_rmse_db": rmse_small}),
+                dict(base, **{"lambda": 1e-3, "graph_laplacian_rmse_db": rmse_next}),
+                dict(base, **{"lambda": 1.0, "graph_laplacian_rmse_db": 9.0})]
+
+    assert "lambda -> 0 limit" in render_experiment(meta, rows(4.00, 4.01))  # converged: note, no warning
+    rep = render_experiment(meta, rows(3.0, 4.0))  # still improving at the edge: warning
+    assert "WARNING - best lambda at the edge" in rep
+
+
+def test_repo_config_matches_code_defaults_and_experiment_findings():
+    """configs/reconstruction.yaml must hold the defaults chosen from the M06 experiment (lambda 1.0 over-smoothed)."""
+    import yaml
+
+    cfg = yaml.safe_load((ROOT / "configs" / "reconstruction.yaml").read_text())
+    s = ReconstructionSettings(**cfg["reconstruction"])
+    assert s == ReconstructionSettings() and s.lam == 0.01 and s.wall_mode == "weak"
+    es = ExperimentSettings(**{k: tuple(v) if isinstance(v, list) else v for k, v in cfg["experiment"].items()})
+    assert min(es.lambdas) <= 1e-4 and s.lam in es.lambdas

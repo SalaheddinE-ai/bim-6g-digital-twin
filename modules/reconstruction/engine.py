@@ -44,7 +44,7 @@ ESTIMATE_LABEL = "RECONSTRUCTED ESTIMATE (graph Laplacian regularisation of spar
 class ReconstructionSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    lam: float = Field(1.0, gt=0)  # lambda
+    lam: float = Field(0.01, gt=0)  # lambda (M06 experiment: 0.01 robust with and without noise)
     wall_mode: Literal["plain", "weak", "cut"] = "weak"
     wall_alpha: float = Field(0.1, gt=0, le=1)
     connectivity: Literal[4, 8] = 8
@@ -400,8 +400,27 @@ def render_experiment(meta: dict, agg: list[dict]) -> str:
     lams = sorted({r["lambda"] for r in agg})
     edge = sorted({r["lambda"] for r in best_rows(agg)} & {lams[0], lams[-1]}) if len(lams) > 1 else []
     if edge:
-        L += ["", f"**WARNING - best lambda at the edge of the tested range ({', '.join(f'{v:g}' for v in edge)}):** "
-              f"the optimum may lie outside [{lams[0]:g}, {lams[-1]:g}]; widen `lambdas` before concluding."]
+        # At the LOWER edge the estimator tends to harmonic interpolation of the data; if the two smallest
+        # lambdas give the same error, that limit is reached and a smaller lambda cannot change anything.
+        def _gap(lo, nxt):
+            gaps = []
+            for k in {(r["noise_std_db"], r["ratio"], r["wall_mode"]) for r in agg}:
+                a = [r["graph_laplacian_rmse_db"] for r in agg if (r["noise_std_db"], r["ratio"], r["wall_mode"]) == k
+                     and r["lambda"] == lo and r.get("graph_laplacian_rmse_db") is not None]
+                b = [r["graph_laplacian_rmse_db"] for r in agg if (r["noise_std_db"], r["ratio"], r["wall_mode"]) == k
+                     and r["lambda"] == nxt and r.get("graph_laplacian_rmse_db") is not None]
+                if a and b:
+                    gaps.append(abs(a[0] - b[0]))
+            return max(gaps) if gaps else None
+
+        gap = _gap(lams[0], lams[1]) if lams[0] in edge else None
+        if edge == [lams[0]] and gap is not None and gap < 0.05:
+            L += ["", f"Note - best lambda at the lower edge ({lams[0]:g}) but lambda {lams[0]:g} and {lams[1]:g} differ by "
+                  f"at most {gap:.3f} dB: the lambda -> 0 limit (interpolation of the measurements) is reached; a smaller "
+                  "lambda cannot improve the result."]
+        else:
+            L += ["", f"**WARNING - best lambda at the edge of the tested range ({', '.join(f'{v:g}' for v in edge)}):** "
+                  f"the optimum may lie outside [{lams[0]:g}, {lams[-1]:g}]; widen `lambdas` before concluding."]
     L += ["", "## Fair wall-mode comparison on COMMON held-out nodes (estimated by every mode), best lambda per mode",
           "", "| noise | ratio | common nodes | " + " | ".join(meta["graph"].keys()) + " | nearest | mean |",
           "|---:|---:|---:|" + "---:|" * (len(meta["graph"]) + 2)]

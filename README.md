@@ -2,7 +2,7 @@
 
 IFC/BIM building models + Sionna RT radio simulation + sparse-measurement reconstruction +
 LLM assistant (hybrid RAG, tool calling). Research demonstrator, built module by module
-(M00 to M10). Current module: **M06 - Measurements & reconstruction** (M00-M05 done; M05 reference simulation `sim_20261201T171333550686_eab987a3`).
+(M00 to M10). Current module: **M07 - Scenario management** (M00-M06 done; M05 reference simulation `sim_20261201T171333550686_eab987a3`).
 
 ## Quick start (WSL2 Ubuntu, Python 3.12 via uv)
 
@@ -98,7 +98,7 @@ GPU (CUDA/OptiX) on WSL2: `bash scripts/setup_optix_wsl.sh` then `python scripts
 ```bash
 python scripts/reconstruction_experiment.py            # error vs density x lambda x wall mode x noise (latest reference)
 python scripts/generate_measurements.py --ratio 0.02 --seed 0           # SIMULATED sparse set from the reference
-python scripts/reconstruct.py <set_id> --wall-mode weak --lam 1         # one reconstruction + errors + PNG
+python scripts/reconstruct.py <set_id>                                 # defaults: weak, lambda 0.01
 python scripts/import_measurements.py survey.csv --building-id <id> --tx-id AP_001 --source "walk 2026-12-01"
 pytest tests/unit/test_measurements.py tests/unit/test_reconstruction.py tests/integration/test_reconstruction_real.py -v -rs
 ```

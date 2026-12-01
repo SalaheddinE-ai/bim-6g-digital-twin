@@ -1,8 +1,10 @@
 # M06 - Measurement reconstruction settings (example values, NOT requirements).
 
 reconstruction:
-  lam: 1.0                 # lambda of ||M(x-y)||^2 + lambda x^T L x  (> 0)
-  wall_mode: weak          # plain (ignore walls) | weak (edge weight x wall_alpha) | cut (no edge across walls)
+  lam: 0.01                # M06 experiment: <= 0.01 best noise-free (lambda -> 0 = interpolation), 0.01 best
+                           # with 4 dB noise at >= 10 %; 1.0 over-smoothed (8.31 dB vs 6.1-6.3 at 2 %)
+  wall_mode: weak          # plain | weak | cut. Experiment (common nodes): weak best from 2 %, cut only at <= 1 %
+                           # and leaves 10-22 % of cells unestimated there
   wall_alpha: 0.1
   connectivity: 8          # 4 or 8 grid neighbours
   max_plane_offset_m: 0.5  # measurements further from the receiver plane are used but flagged
