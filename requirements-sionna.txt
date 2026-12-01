@@ -1,0 +1,8 @@
+# M04/M05 radio stack - installed separately from requirements.lock so that
+# CPU-only CI and modules M00-M03 never depend on the ray tracer.
+#
+# sionna-rt 2.1.0 (Sep 2026) brings Mitsuba 3.9.1 + Dr.Jit 1.5.0.
+# Backend is picked automatically: CUDA (NVIDIA GPU, WSL2 driver) or LLVM (CPU, needs libLLVM).
+# After a successful install, pin the resolved versions:  uv pip freeze | grep -Ei "sionna|mitsuba|drjit" >> requirements.lock
+sionna-rt==2.1.0
+matplotlib>=3.8

@@ -1,0 +1,42 @@
+# M04 - Radio material mapping (BIM -> ITU-R P.2040 material used by Sionna RT)
+#
+# Sionna RT derives permittivity/conductivity from ITU-R P.2040 for the scene
+# frequency, so only the ITU material TYPE and the slab THICKNESS are chosen here.
+#
+# Every entry below is status: assumption until checked against the building's
+# actual specification (wall build-up, glazing type, door construction).
+# Change status to "documented" and fill `source` once confirmed.
+#
+# Resolution order per element: by_material_class (M02 class) -> by_ifc_type -> default.
+# Keys of by_material_class are matched case-insensitively, non-alphanumerics -> "_".
+
+by_material_class:
+  concrete:      {itu_type: concrete,     thickness_m: 0.20, status: assumption, source: "typical RC wall"}
+  reinforced_concrete: {itu_type: concrete, thickness_m: 0.20, status: assumption, source: "typical RC wall"}
+  masonry:       {itu_type: brick,        thickness_m: 0.15, status: assumption, source: "typical masonry"}
+  brick:         {itu_type: brick,        thickness_m: 0.15, status: assumption, source: "typical masonry"}
+  plasterboard:  {itu_type: plasterboard, thickness_m: 0.10, status: assumption, source: "double-board stud partition"}
+  gypsum:        {itu_type: plasterboard, thickness_m: 0.10, status: assumption, source: "double-board stud partition"}
+  drywall:       {itu_type: plasterboard, thickness_m: 0.10, status: assumption, source: "double-board stud partition"}
+  glass:         {itu_type: glass,        thickness_m: 0.02, status: assumption, source: "double glazing, glass only"}
+  wood:          {itu_type: wood,         thickness_m: 0.04, status: assumption, source: "solid interior door leaf"}
+  timber:        {itu_type: wood,         thickness_m: 0.04, status: assumption, source: "solid interior door leaf"}
+  metal:         {itu_type: metal,        thickness_m: 0.01, status: assumption, source: "steel profile / sheet"}
+  steel:         {itu_type: metal,        thickness_m: 0.01, status: assumption, source: "steel profile / sheet"}
+  aluminium:     {itu_type: metal,        thickness_m: 0.01, status: assumption, source: "aluminium frame"}
+  generic:       {itu_type: concrete,     thickness_m: 0.20, status: assumption, source: "generic construction -> concrete"}
+
+by_ifc_type:
+  IfcWall:             {itu_type: concrete, thickness_m: 0.20, status: assumption, source: "IFC-type fallback"}
+  IfcWallStandardCase: {itu_type: concrete, thickness_m: 0.20, status: assumption, source: "IFC-type fallback"}
+  IfcSlab:             {itu_type: concrete, thickness_m: 0.25, status: assumption, source: "IFC-type fallback"}
+  IfcColumn:           {itu_type: concrete, thickness_m: 0.30, status: assumption, source: "IFC-type fallback"}
+  IfcRoof:             {itu_type: concrete, thickness_m: 0.25, status: assumption, source: "IFC-type fallback"}
+  IfcDoor:             {itu_type: wood,     thickness_m: 0.04, status: assumption, source: "IFC-type fallback"}
+  IfcWindow:           {itu_type: glass,    thickness_m: 0.02, status: assumption, source: "IFC-type fallback"}
+  IfcCurtainWall:      {itu_type: glass,    thickness_m: 0.02, status: assumption, source: "IFC-type fallback"}
+  IfcPlate:            {itu_type: glass,    thickness_m: 0.02, status: assumption, source: "IFC-type fallback (curtain wall panel)"}
+  IfcMember:           {itu_type: metal,    thickness_m: 0.01, status: assumption, source: "IFC-type fallback (mullion)"}
+  IfcCovering:         {itu_type: ceiling_board, thickness_m: 0.02, status: assumption, source: "IFC-type fallback"}
+
+default: {itu_type: concrete, thickness_m: 0.20, status: assumption, source: "global fallback"}

@@ -1,0 +1,45 @@
+# M04 - Radio scene configuration (example values, NOT project requirements).
+# Coordinates are in the M02 geometry frame: metres, +Z up.
+# Check the building bbox printed by scripts/build_scene.py and adjust the
+# transmitter position / receiver grid to the storey you want to study.
+
+scenario_id: baseline
+
+simulation:
+  frequency_hz: 5.0e9
+
+tx_array: {num_rows: 1, num_cols: 1, vertical_spacing: 0.5, horizontal_spacing: 0.5, pattern: iso, polarization: V}
+rx_array: {num_rows: 1, num_cols: 1, vertical_spacing: 0.5, horizontal_spacing: 0.5, pattern: iso, polarization: V}
+
+transmitters:
+  - id: AP_001
+    position: [22.7, 46.0, 2.5]   # same AP as the M03 README example
+    power_dbm: 20
+    orientation: [0.0, 0.0, 0.0]
+
+receiver_grid:
+  resolution_m: 0.5
+  height_m: 1.2        # above floor_z_m
+  floor_z_m: null      # null = lowest z of the selected geometry (ground floor)
+  bounds_xy: null      # [xmin, ymin, xmax, ymax]; null = footprint of selected geometry
+  margin_m: 0.0
+  max_cells: 250000
+
+# Recorded in the manifest and consumed by M05 (RadioMapSolver arguments)
+ray_tracing:
+  max_depth: 5
+  samples_per_tx: 1000000
+  los: true
+  specular_reflection: true
+  diffuse_reflection: false
+  refraction: true
+  diffraction: false
+  seed: 42
+
+geometry:
+  include_ifc_types: [IfcWall, IfcWallStandardCase, IfcSlab, IfcDoor, IfcWindow, IfcColumn,
+                      IfcCurtainWall, IfcPlate, IfcMember, IfcRoof, IfcCovering]
+  exclude_global_ids: []
+  z_range_m: null      # e.g. [-0.5, 4.0] to keep only the ground storey (faster simulation)
+
+radio_materials_file: configs/radio_materials.yaml
