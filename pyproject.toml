@@ -16,6 +16,8 @@ dependencies = [
 # Exact pins for the simulation stack (verified together, see docs/dependency_report.md)
 bim = ["ifcopenshell==0.9.0.post1", "numpy>=2.0"]
 rt = ["sionna-rt==2.2.0"]
+# M06 measurements + reconstruction (versions pinned in requirements.lock; scipy also comes with sionna-rt)
+recon = ["numpy>=2.0", "scipy>=1.11", "matplotlib>=3.8"]
 dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.6"]
 
 [tool.pytest.ini_options]

@@ -104,3 +104,11 @@
 45. The coverage interval of the reference (88.2..93.2 % at -82 dBm) is dominated by near-threshold cells (SE p90
     0.85 dB); it narrows only as 1/sqrt(rays). It excludes material/geometry/model error, which is larger.
 
+## M06 limitations
+
+46. Reconstruction is evaluated only against SIMULATED references (assumed materials); no real measurement campaign
+    exists yet, so no real-world accuracy can be claimed.
+47. Laplacian smoothing in dB flattens peaks (e.g. near the AP) and cannot model wall loss; `cut` leaves rooms without
+    measurements unobservable, `weak`/`plain` smooth across walls. Physics-informed or learned methods are future work.
+48. Measurements are mapped to the 2-D receiver plane of one storey; z offsets are only flagged; one transmitter per set.
+49. Synthetic noise is i.i.d. Gaussian in dB - real measurement error is spatially correlated (fading, body loss).

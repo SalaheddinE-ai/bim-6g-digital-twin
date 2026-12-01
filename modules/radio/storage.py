@@ -58,3 +58,17 @@ def load_simulation(
         with np.load(d / ARRAYS) as z:
             arrays = {k: z[k] for k in z.files}
     return rec, arrays
+
+
+def latest_reference(storage_root: str | Path, min_repeats: int = 3) -> str | None:
+    """Newest COMPLETED real-engine simulation (not TEST-ONLY) with >= min_repeats seeds, or None."""
+    import json
+
+    best = None
+    for p in sorted(simulations_root(storage_root).glob(f"*/*/{RECORD}")):  # ids are timestamped
+        r = json.loads(p.read_text(encoding="utf-8"))
+        if (r.get("status") == "COMPLETED" and "TEST-ONLY" not in str(r.get("variant"))
+                and len(r.get("seeds", [])) >= min_repeats):
+            best = r["simulation_id"]
+    return best
+

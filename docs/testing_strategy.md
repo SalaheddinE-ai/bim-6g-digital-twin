@@ -103,3 +103,16 @@ default full, XML keeps nominal thickness, oblique errors dropped, metal calibra
 upper bound, running mean not cumulative, unknown error treated as 0). 6 caught. Full M05 + wall-model set: 31/31.
 **Lesson (M05 r4):** mutation runs must disable Python bytecode caching (`python -B`, `PYTHONDONTWRITEBYTECODE=1`): a
 same-size mutation restored within the same second left a stale `.pyc` that kept the mutant alive in later runs.
+
+## M06 acceptance criteria
+| Criterion | Evidence |
+|---|---|
+| CSV loading, coordinate and value validation | `test_measurements.py` |
+| Graph construction, connectivity, boundary-aware behaviour | `test_reconstruction.py` (wall modes, components) |
+| Reconstruction with synthetic data and missing measurements | `test_reconstruction.py` (harmonic, NaN components) |
+| RMSE / MAE calculation | `test_reconstruction.py::test_baselines_and_error_metrics` |
+| Performance vs measurement density on the real building | `test_reconstruction_real.py`, `reconstruction_experiment.py` |
+
+**Mutation check (M06):** 14 breaks (aggregation, data weights, Laplacian sign, weak alpha, cut, unobservable->0,
+held-out set, RMSE formula, cell mapping, synthetic noise, silent row drop, tamper check, wall crossing test,
+ineligible cells). 14 caught.

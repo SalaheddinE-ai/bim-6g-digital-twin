@@ -93,3 +93,15 @@ pytest tests/unit/test_radio_simulation.py tests/integration/test_radio_simulati
 Results are SIMULATED on assumed materials. Metric definitions: `docs/simulation_methodology.md`.
 GPU (CUDA/OptiX) on WSL2: `bash scripts/setup_optix_wsl.sh` then `python scripts/check_gpu.py` (see `docs/installation.md`).
 
+## Measurements & reconstruction (M06)
+
+```bash
+python scripts/reconstruction_experiment.py            # error vs density x lambda x wall mode x noise (latest reference)
+python scripts/generate_measurements.py --ratio 0.02 --seed 0           # SIMULATED sparse set from the reference
+python scripts/reconstruct.py <set_id> --wall-mode weak --lam 1         # one reconstruction + errors + PNG
+python scripts/import_measurements.py survey.csv --building-id <id> --tx-id AP_001 --source "walk 2026-12-01"
+pytest tests/unit/test_measurements.py tests/unit/test_reconstruction.py tests/integration/test_reconstruction_real.py -v -rs
+```
+Measurements are labelled REAL or SIMULATED; references are SIMULATED ground truth; outputs are RECONSTRUCTED
+ESTIMATES. Method: `docs/reconstruction_methodology.md`.
+

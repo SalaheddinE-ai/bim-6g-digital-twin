@@ -138,3 +138,9 @@ and r2 changes: `docs/modules/M04_radio_scene_builder.md`.
 (`simulation.json`, `radiomap.npz`, report). Sionna boundary: `modules/radio/solver.py`. Metric definitions:
 `docs/simulation_methodology.md`. Details: `docs/modules/M05_radio_simulation.md`.
 
+## M06 - Measurements & reconstruction
+
+**Contract:** `import_csv(...) -> MeasurementSet`, `sample_from_simulation(...) -> MeasurementSet (SIMULATED)`,
+`ReconstructionEngine(storage).run(set_id, settings, reference_simulation_id=None) -> ReconstructionResult`,
+`.experiment(simulation_id, ExperimentSettings)`. Method: `docs/reconstruction_methodology.md`; details:
+`docs/modules/M06_measurements_reconstruction.md`.
