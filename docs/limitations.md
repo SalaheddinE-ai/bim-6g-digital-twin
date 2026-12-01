@@ -78,6 +78,7 @@
     heuristic.
 33. Coordinates (TX, grid) are in the M02 **mesh frame**; M03 queries default to the **world frame**. Identical
     on the sample (origin_offset_m = 0) but must be converted when M02 recentres a building.
-34. Sionna load/smoke tests have been run only on the user's machine (sandbox has no Sionna); results must be
-    recorded from that run.
+34. Sionna load/smoke tests run only on the user's machine (the development sandbox has no Sionna). First run
+    (r2): 3 FAIL, fixed in r3 ($ in mesh paths, backend selection); r3 results must be recorded from that machine.
+35. Scenes copy their meshes (~2 MB for the sample building per scene); M07 scenario variants multiply this.
 

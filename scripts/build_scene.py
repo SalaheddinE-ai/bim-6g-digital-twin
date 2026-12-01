@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--storage", default=str(ROOT / "storage"))
     ap.add_argument("--load-sionna", action="store_true", help="load the scene in Sionna RT and verify it")
     ap.add_argument("--preview", action="store_true", help="with --load-sionna: small RadioMapSolver smoke test")
+    ap.add_argument("--backend", choices=["auto", "cuda", "llvm"], default=None,
+                    help="Mitsuba backend (default: radio.backend from configs/default.yaml)")
     ap.add_argument("--preview-samples", type=int, default=200_000)
     ap.add_argument("--preview-depth", type=int, default=3)
     args = ap.parse_args(argv)
@@ -94,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     try:
-        scene, manifest, rep = load_in_sionna(res.scene_dir)
+        scene, manifest, rep = load_in_sionna(res.scene_dir, backend=args.backend)
     except SionnaUnavailable as exc:
         print(f"sionna load : BLOCKED - {exc}")
         return 3

@@ -47,8 +47,42 @@ def test_sionna_loads_synthetic_scene(synthetic_scene):
 
 
 @needs_sionna
+def test_sionna_uses_project_backend(synthetic_scene):
+    """ADR-002: variant comes from modules.radio.probe (auto -> CUDA probe -> LLVM fallback)."""
+    from modules.radio.probe import VARIANTS
+
+    _, _, rep = load_in_sionna(synthetic_scene.scene_dir)
+    assert rep.variant in VARIANTS.values(), rep.to_dict()
+    assert rep.sionna_version  # installed distribution version recorded
+
+
+@needs_sionna
+def test_itu_bands_match_installed_sionna():
+    """M04's ITU validity table must equal the installed Sionna table (as M02 checks its own)."""
+    import json
+    import subprocess
+    import sys
+
+    from modules.scene.materials import ITU_BANDS_GHZ
+
+    code = (
+        "import json, sionna.rt.radio_materials.itu as itu;"
+        "print('TABLE ' + json.dumps({k: [list(r) for r in v] "
+        "for k, v in itu.ITU_MATERIALS_PROPERTIES.items()}))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert out.returncode == 0, out.stderr[-500:]
+    table = json.loads(next(ln for ln in out.stdout.splitlines() if ln.startswith("TABLE "))[6:])
+    for itu_type, ranges in table.items():
+        assert itu_type in ITU_BANDS_GHZ, f"Sionna has '{itu_type}', M04 table does not"
+        assert sorted(tuple(map(float, r[:2])) for r in ranges) == \
+            sorted(tuple(map(float, r)) for r in ITU_BANDS_GHZ[itu_type]), itu_type
+
+
+@needs_sionna
 def test_sionna_preview_radio_map(synthetic_scene, tmp_path):
     scene, manifest, rep = load_in_sionna(synthetic_scene.scene_dir)
+    assert rep.ok, rep.to_dict()  # otherwise the preview error only hides the load error
     meta = preview_radio_map(scene, manifest, tmp_path, samples_per_tx=50_000, max_depth=2)
     assert meta["shape"] == meta["expected_shape"]
     assert meta["cells_with_signal"] > 0

@@ -28,11 +28,53 @@ class SionnaUnavailable(RuntimeError):
 
 
 def sionna_available() -> tuple[bool, str]:
-    try:
-        import sionna.rt  # noqa: F401
-    except Exception as exc:  # noqa: BLE001 - ImportError, missing LLVM/CUDA, ...
-        return False, f"{type(exc).__name__}: {exc}"
+    """Cheap check that does NOT import sionna.rt.
+
+    Importing sionna.rt fixes the Mitsuba variant (Sionna picks CUDA when it sees a GPU);
+    the variant must be chosen first through modules.radio.probe (ADR-002: CUDA initialises
+    on the WSL2 machine but OptiX is missing, so only LLVM works there).
+    """
+    import importlib.util
+
+    for mod in ("mitsuba", "drjit", "sionna"):
+        if importlib.util.find_spec(mod) is None:
+            return False, f"{mod} not installed"
     return True, "ok"
+
+
+_BACKEND_CACHE: dict[str, str] = {}
+
+
+def ensure_variant(preference: str | None = None) -> str:
+    """Select the Mitsuba variant BEFORE sionna.rt is imported; return the variant name.
+
+    preference: auto | cuda | llvm; None = `radio.backend` from the app settings
+    (configs/default.yaml, env BIM6G_RADIO__...). `auto` runs the subprocess probe once
+    per process (CUDA, then LLVM fallback) - same rule as the rest of the project.
+    """
+    import sys
+
+    import mitsuba as mi
+
+    from modules.radio.probe import VARIANTS, resolve_backend
+
+    if "sionna.rt" in sys.modules:  # too late to switch: report what is active
+        return mi.variant() or ""
+    timeout = 120.0
+    if preference is None:
+        try:
+            from backend.config import load_settings
+
+            radio = load_settings().radio
+            preference, timeout = radio.backend, float(getattr(radio, "probe_timeout_s", 120))
+        except Exception:  # noqa: BLE001 - settings unavailable: safe default
+            preference = "auto"
+    if preference not in _BACKEND_CACHE:
+        _BACKEND_CACHE[preference] = resolve_backend(preference, timeout_s=timeout)
+    variant = VARIANTS[_BACKEND_CACHE[preference]]
+    if mi.variant() != variant:
+        mi.set_variant(variant)
+    return variant
 
 
 @dataclass
@@ -40,7 +82,8 @@ class LoadReport:
     scene_id: str
     loaded: bool = False
     variant: str = ""
-    sionna_version: str = ""
+    sionna_version: str = ""  # installed distribution (importlib.metadata)
+    sionna_module_version: str = ""  # sionna.rt.__version__ as reported by the module
     load_seconds: float = 0.0
     expected_objects: int = 0
     loaded_objects: int = 0
@@ -50,7 +93,7 @@ class LoadReport:
     frequency_hz: float = 0.0
     transmitters: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
-    unverified_checks: list[str] = field(default_factory=list)  # attributes this Sionna version hides
+    unverified_checks: list[str] = field(default_factory=list)  # attrs Sionna does not expose
     unverified: set[str] = field(default_factory=set, repr=False)
 
     @property
@@ -73,19 +116,28 @@ def _strip(name: str) -> str:
     return name.removeprefix("mesh-")
 
 
-def load_in_sionna(scene_dir: str | Path):
-    """Return (scene, manifest, LoadReport). Raises SionnaUnavailable if import fails."""
+def load_in_sionna(scene_dir: str | Path, backend: str | None = None):
+    """Return (scene, manifest, LoadReport). Raises SionnaUnavailable if Sionna is unusable.
+
+    backend: auto | cuda | llvm, None = app settings (see ensure_variant).
+    """
     ok, why = sionna_available()
     if not ok:
         raise SionnaUnavailable(why)
-    import mitsuba as mi
-    from sionna import rt
-    from sionna.rt import PlanarArray, Transmitter, load_scene
+    try:
+        variant = ensure_variant(backend)
+        import mitsuba as mi
+        from sionna import rt
+        from sionna.rt import PlanarArray, Transmitter, load_scene
+    except Exception as exc:  # noqa: BLE001 - no usable backend, broken install, ...
+        raise SionnaUnavailable(f"{type(exc).__name__}: {exc}") from exc
 
     scene_dir = Path(scene_dir)
     manifest = read_manifest(scene_dir)
     rep = LoadReport(scene_id=manifest.scene_id, expected_objects=len(manifest.objects))
-    rep.sionna_version = getattr(rt, "__version__", "") or _pkg_version("sionna-rt")
+    rep.variant = variant
+    rep.sionna_version = _pkg_version("sionna-rt")
+    rep.sionna_module_version = str(getattr(rt, "__version__", ""))
 
     t0 = time.perf_counter()
     try:
@@ -95,7 +147,7 @@ def load_in_sionna(scene_dir: str | Path):
         return None, manifest, rep
     rep.load_seconds = round(time.perf_counter() - t0, 3)
     rep.loaded = True
-    rep.variant = mi.variant() or ""
+    rep.variant = mi.variant() or variant
 
     scene.frequency = manifest.frequency_hz
     rep.frequency_hz = float(np.asarray(scene.frequency).ravel()[0])

@@ -59,6 +59,21 @@ class BuildResult:
         return self.manifest.status == "VALID"
 
 
+def _copy_mesh(src: str | Path, scene_dir: Path, object_name: str) -> str:
+    """Copy an M02 PLY into the scene as meshes/<object_name>.ply and return its relative path.
+
+    Mitsuba substitutes `$name` parameters in every XML attribute value, and IFC GlobalIds
+    contain '$' -> M02 file names cannot be referenced from scene.xml (Sionna load error
+    "undefined parameter: $..."). object_name never contains '$'. The copy also makes the
+    scene self-contained (immune to later M02 rebuilds); content is byte-identical, so the
+    geometry hash is unchanged.
+    """
+    dst = scene_dir / "meshes" / f"{object_name}.ply"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst)
+    return f"meshes/{object_name}.ply"
+
+
 def load_config(path: str | Path) -> SceneConfig:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     return SceneConfig.model_validate(data)
@@ -225,7 +240,7 @@ class SceneBuilder:
                 ifc_type=el.ifc_type, name=el.name, material_class=el.material_class,
                 radio_material_id=per_element_mat[gid],
                 material_resolved_from=per_element_how[gid], material_status=el.material_status,
-                ply_relpath=relpath_posix(el.ply_path, scene_dir),
+                ply_relpath=_copy_mesh(el.ply_path, scene_dir, oname),
                 n_vertices=mesh.n_vertices, n_triangles=mesh.n_triangles,
                 bbox_min=tuple(float(v) for v in lo), bbox_max=tuple(float(v) for v in hi),
             ))

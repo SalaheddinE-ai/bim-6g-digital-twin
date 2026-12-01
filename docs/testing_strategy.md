@@ -71,7 +71,11 @@ Two were caught only after adding a test (the ray vote; the cap regression is ca
 
 **Mutation check (M04 r2):** 11 deliberate breaks (em_material ignored, include_in_radio_scene ignored, floor =
 geometry min, storey picks lowest, origin offset not applied, names not joined, exact TX test off, slab check off,
-unmapped class silent, ceiling_board mapping removed, per-object resolution lost). All 11 caught.
+unmapped class silent, ceiling_board mapping removed, per-object resolution lost) + r3: meshes referenced by
+GlobalId file name again, XML `$` guard removed. All 13 caught.
 **Lesson (M04 r1):** 57 green tests did not detect three real-data defects because the fixture's JSON layout
 was hand-written; fixtures must be produced through the upstream module's schema.
+**Lesson (M04 r3):** a format that is only parsed by the external engine (Mitsuba XML) needs a test that runs the
+real parser; unit tests of our own writer cannot prove loadability. Engine-specific rules learnt that way get a
+cheap unit guard afterwards (here: no `$` in scene.xml).
 

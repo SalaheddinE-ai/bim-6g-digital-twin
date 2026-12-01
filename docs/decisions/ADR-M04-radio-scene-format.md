@@ -58,3 +58,16 @@ the element-level mapping.
 10. **Test fixtures are produced through the producer's schema** (`GeometryModel`, `BuildingModel`) rather
     than hand-written JSON, so a contract change in M01/M02 breaks M04 tests instead of production data.
 11. Point-in-solid reuses `modules.spatial.geom.points_in_mesh` (M03, pure numpy) instead of a second copy.
+
+## Addendum r3 (2026-12-01) - supersedes decision 3
+
+12. **PLY files are copied into the scene** as `meshes/<object_name>.ply` (byte-identical, ~2 MB for the
+    sample). Reason, found by the first real Sionna load: Mitsuba substitutes `$name` parameters in XML
+    attribute values, and IFC GlobalIds contain `$`, so M02 file names (`<GlobalId>.ply`) cannot appear in
+    `scene.xml` (`undefined parameter: $A36mXP3nyOYI8ni2vb`). `object_name` never contains `$`, and
+    `render_scene_xml` refuses any `$`. Side benefit: a scene stays valid after M02 is rebuilt.
+13. **Backend selection goes through `modules.radio.probe`** (ADR-002) before `sionna.rt` is imported:
+    `sionna_available()` no longer imports `sionna.rt`, `load_in_sionna(..., backend=None)` uses
+    `radio.backend` (auto -> CUDA probe -> LLVM). Previously Sionna picked CUDA by itself, which fails
+    with "Could not initialize OptiX" on the WSL2 machine.
+

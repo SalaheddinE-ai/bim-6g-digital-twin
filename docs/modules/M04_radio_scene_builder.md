@@ -17,7 +17,8 @@ object traceable to its IFC GlobalId.
 ## Output contract - `storage/scenes/<building_id>/<scene_id>/`
 | File | Content |
 |---|---|
-| `scene.xml` | Mitsuba 3 scene, one `ply` shape per element, `itu-radio-material` BSDFs |
+| `scene.xml` | Mitsuba 3 scene, one `ply` shape per element, `itu-radio-material` BSDFs; never contains `$` |
+| `meshes/<object_name>.ply` | byte-identical copies of the M02 PLYs (names without `$`) |
 | `scene_manifest.json` | `SceneManifest`: objects (object_name <-> GlobalId, type, material, bbox, triangle count), materials (+ provenance), TX, arrays, grid, ray-tracing params, hashes, software versions, issues, status |
 | `scene_config.yaml` | resolved config, enough to rebuild the identical scene |
 | `radio_materials.snapshot.yaml` | mapping used |
@@ -92,3 +93,19 @@ Thickness is per material class (not per element): e.g. concrete slabs and colum
 5. Why the 57 original tests missed 1-3: the synthetic fixture used a simplified geometry.json layout
    (`material_class` key, no footing, no names) that the real M02 never produces. The fixture is now built
    with M02's own schema classes.
+
+## Revision r3 (2026-12-01) - first real Sionna RT run on the user's machine
+Result before the fix: `test_scene_sionna.py` 3 FAIL (`Error while loading string (line 19, col 10): undefined
+parameter: $000000000000000b`; real building: `$A36mXP3nyOYI8ni2vb`). The LLVM probe (`test_sionna_probe.py`)
+PASSED on the same run, so Sionna RT itself works on the machine.
+1. Mitsuba `$parameter` syntax vs IFC GlobalIds -> meshes copied under `$`-free names, XML guard, regression
+   tests (`test_scene_m02_contract.py`). The 57 + 22 earlier tests could not see this: only the real parser does.
+2. Loader did not use the project backend rule (ADR-002) and would have hit "Could not initialize OptiX" next ->
+   `ensure_variant()` via `modules.radio.probe`, `--backend auto|cuda|llvm` in `scripts/build_scene.py`.
+3. `LoadReport.sionna_version` now = installed distribution (`importlib.metadata`); `sionna_module_version` =
+   `sionna.rt.__version__` (the run reported "2.1.0" from the module while the lock pins 2.2.0).
+4. M04 ITU band table aligned with Sionna's table (it lacked the 110-330 GHz fits of several materials) and
+   checked against the installed Sionna (`test_itu_bands_match_installed_sionna`), like M02 does.
+5. Preview test now asserts the load first (the TypeError "scene must be an instance of Scene" was a
+   consequence of the failed load, not a second defect).
+

@@ -193,3 +193,47 @@ def test_point_in_rotated_mesh():
     mesh = Mesh(v, f)
     assert contains_point(mesh, (0.0, 0.0, 1.5))
     assert not contains_point(mesh, (0.5, -0.5, 1.5))  # inside the bbox, outside the wall
+
+
+# ----------------------------------------------------------------- Mitsuba XML safety (r3)
+def test_scene_xml_has_no_dollar_and_meshes_are_self_contained(storage):
+    """Regression (Sionna on the user's PC): Mitsuba reads `$name` in XML values as a parameter,
+    and IFC GlobalIds contain '$' ('1CEIL$...', real building '...$A36mXP3nyOYI8ni2vb')."""
+    res = _build(storage)
+    xml = (res.scene_dir / "scene.xml").read_text()
+    assert "$" not in xml
+    gids = {o.global_id for o in res.manifest.objects}
+    assert any("$" in g for g in gids)  # the fixture really exercises the case
+    for o in res.manifest.objects:
+        assert o.ply_relpath == f"meshes/{o.object_name}.ply"
+        src = storage / "geometry" / BID / "meshes" / f"{o.global_id}.ply"
+        assert (res.scene_dir / o.ply_relpath).read_bytes() == src.read_bytes()
+
+
+def test_xml_writer_refuses_dollar():
+    from modules.scene.schemas import RadioMaterialRecord, SceneObjectRecord
+    from modules.scene.xml_writer import render_scene_xml
+
+    mat = RadioMaterialRecord(material_id="mat-itu_concrete_200mm", itu_type="concrete",
+                              thickness_m=0.2, status="assumption", source="t",
+                              resolved_from=["default"], n_objects=1)
+    obj = SceneObjectRecord(object_name="A-Sb", shape_id="mesh-A-Sb", global_id="A$b",
+                            ifc_type="IfcWall", name="x$y", material_class=None,
+                            radio_material_id=mat.material_id, ply_relpath="meshes/A$b.ply",
+                            n_vertices=8, n_triangles=12, bbox_min=(0, 0, 0), bbox_max=(1, 1, 1))
+    with pytest.raises(ValueError, match="Mitsuba"):
+        render_scene_xml([obj], [mat])
+    ok = obj.model_copy(update={"ply_relpath": "meshes/A-Sb.ply"})
+    assert "$" not in render_scene_xml([ok], [mat])  # comments with '$' are sanitised
+
+
+def test_sionna_available_does_not_import_sionna_rt():
+    """Importing sionna.rt fixes the Mitsuba variant; it must happen only after ensure_variant."""
+    import subprocess
+    import sys
+
+    code = ("import sys; from modules.scene.sionna_loader import sionna_available; "
+            "sionna_available(); print('sionna.rt' in sys.modules)")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "False"

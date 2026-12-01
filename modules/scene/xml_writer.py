@@ -16,6 +16,8 @@ Format (Sionna RT >= 1.0, Mitsuba 3):
 
 One shape per BIM element so that every Sionna SceneObject maps back to a
 single IFC GlobalId (the scene must be loaded with merge_shapes=False).
+The XML must not contain '$': Mitsuba treats `$name` in attribute values as a
+parameter to substitute (IFC GlobalIds contain '$'). render_scene_xml enforces it.
 """
 
 from __future__ import annotations
@@ -62,7 +64,8 @@ def render_scene_xml(objects: list[SceneObjectRecord], materials: list[RadioMate
         ]
     for o in sorted(objects, key=lambda r: r.shape_id):
         lines += [
-            f"  <!-- {o.ifc_type} {o.global_id}" + (f" ({_comment_safe(o.name)})" if o.name else "") + " -->",
+            f"  <!-- {o.ifc_type} {_comment_safe(o.global_id)}"
+            + (f" ({_comment_safe(o.name)})" if o.name else "") + " -->",
             f'  <shape type="ply" id={quoteattr(o.shape_id)}>',
             f'    <string name="filename" value={quoteattr(o.ply_relpath)}/>',
             '    <boolean name="face_normals" value="true"/>',
@@ -70,11 +73,16 @@ def render_scene_xml(objects: list[SceneObjectRecord], materials: list[RadioMate
             "  </shape>",
         ]
     lines.append("</scene>")
-    return "\n".join(lines) + "\n"
+    xml = "\n".join(lines) + "\n"
+    if "$" in xml:  # Mitsuba would try to substitute it as a $parameter and fail to load
+        bad = next(ln for ln in xml.splitlines() if "$" in ln)
+        raise ValueError(f"'$' in generated scene XML (Mitsuba parameter syntax): {bad.strip()}")
+    return xml
 
 
 def _comment_safe(s: str) -> str:
-    return s.replace("--", "- -")
+    # '--' is illegal inside XML comments; '$' is Mitsuba parameter syntax
+    return s.replace("--", "- -").replace("$", "-S")
 
 
 def write_scene_xml(path: Path, objects: list[SceneObjectRecord], materials: list[RadioMaterialRecord]) -> None:

@@ -16,28 +16,30 @@ import yaml
 
 from .schemas import Issue, RadioMaterialEntry, RadioMaterialMapping, SceneElement
 
-# Valid frequency bands (GHz) per ITU material type, as listed in the
-# Sionna RT radio-material documentation (ITU-R P.2040 based models).
+# Valid frequency ranges (GHz) per ITU material type = sionna.rt.radio_materials.itu
+# ITU_MATERIALS_PROPERTIES (Sionna RT 2.2.0, ITU-R P.2040). One entry per fitted range,
+# order as in Sionna. Checked against the INSTALLED Sionna by
+# tests/integration/test_scene_sionna.py::test_itu_bands_match_installed_sionna.
 ITU_BANDS_GHZ: dict[str, tuple[tuple[float, float], ...]] = {
     "vacuum": ((0.001, 100),),
     "concrete": ((1, 100), (110, 330)),
     "brick": ((1, 40), (110, 330)),
-    "plasterboard": ((1, 100), (100, 400)),
-    "wood": ((0.001, 100), (100, 400)),
-    "glass": ((0.1, 100), (100, 450)),
-    "ceiling_board": ((1, 100), (100, 450)),
+    "plasterboard": ((1, 100), (110, 330), (100, 400)),
+    "wood": ((0.001, 100), (110, 330), (100, 400)),
+    "glass": ((0.1, 100), (220, 450), (100, 400)),
+    "clear_acrylic": ((110, 330),),
+    "ceiling_board": ((1, 100), (220, 450), (100, 400)),
     "chipboard": ((1, 100), (100, 200)),
-    "plywood": ((1, 40), (100, 400)),
-    "marble": ((1, 60), (100, 400)),
-    "floorboard": ((50, 100), (100, 450)),
+    "plywood": ((1, 40), (110, 330), (100, 400)),
+    "marble": ((1, 60), (110, 330), (100, 400)),
+    "floorboard": ((50, 100), (220, 300), (300, 400), (400, 450), (100, 400)),
+    "vinyl_tile": ((1, 40),),
+    "carpet_tile": ((1, 40),),
+    "asphalt_concrete": ((1, 40),),
     "metal": ((1, 100),),
     "very_dry_ground": ((1, 10),),
     "medium_dry_ground": ((1, 10),),
     "wet_ground": ((1, 10),),
-    "vinyl_tile": ((1, 40),),
-    "carpet_tile": ((1, 40),),
-    "asphalt_concrete": ((1, 40),),
-    "clear_acrylic": ((110, 330),),
 }
 
 
