@@ -82,3 +82,16 @@
     (r2): 3 FAIL, fixed in r3 ($ in mesh paths, backend selection); r3 results must be recorded from that machine.
 35. Scenes copy their meshes (~2 MB for the sample building per scene); M07 scenario variants multiply this.
 
+## M05 limitations
+
+36. Results are simulations on assumed materials, uncalibrated against measurements (M06 adds measurements).
+37. Monte-Carlo radio maps: cells far behind several walls may receive no ray at the configured depth/samples; they
+    are reported as "no signal", which is not the same as "no coverage". Check `indoor_signal_fraction`.
+38. The single-wall experiment quantifies the solid-wall double counting (#30) but M05 does not correct it; the choice
+    (half thickness, mid-surfaces, or documented bias) is a decision for the user after reading the validation result.
+39. Only the M04 receiver plane (one storey, one height); no 3D/volumetric maps, no per-receiver CIR, no SINR model
+    beyond what Sionna reports.
+40. Diffraction is off by default (scene config); enabling it changes results and must be part of the validation.
+41. GPU on WSL2 relies on an unofficial NVIDIA path (OptiX libraries from a Linux driver package); results must match
+    LLVM statistically (`compare_backends.py`); WSL2 timings are not benchmarks.
+

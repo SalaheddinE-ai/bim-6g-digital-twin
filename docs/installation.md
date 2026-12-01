@@ -15,3 +15,16 @@ python -m pytest
 Keep the repo on the Linux filesystem (`~/projects`), not on `/mnt/c` or another Windows drive.
 To regenerate the lock after editing `pyproject.toml`:
 `uv pip compile pyproject.toml --extra bim --extra rt --extra dev --python-version 3.12 -o requirements.lock`
+
+## Optional: GPU (CUDA/OptiX) ray tracing on WSL2
+
+```bash
+python scripts/check_gpu.py --no-probe            # what is visible now
+bash scripts/setup_optix_wsl.sh                   # prints your Windows driver version and what to download
+# download NVIDIA-Linux-x86_64-<same-branch-version>.run into WSL (do not install it), then:
+bash scripts/setup_optix_wsl.sh ~/NVIDIA-Linux-x86_64-<version>.run
+deactivate; source .venv/bin/activate
+python scripts/check_gpu.py                       # Sionna RT probe (cuda) must be PASS
+python scripts/compare_backends.py --samples 1000000
+```
+Undo with `bash scripts/setup_optix_wsl.sh --uninstall`. See ADR-002 addendum.

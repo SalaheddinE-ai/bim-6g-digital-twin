@@ -79,3 +79,20 @@ was hand-written; fixtures must be produced through the upstream module's schema
 real parser; unit tests of our own writer cannot prove loadability. Engine-specific rules learnt that way get a
 cheap unit guard afterwards (here: no `$` in scene.xml).
 
+## M05 acceptance criteria
+
+| Criterion | Evidence |
+|---|---|
+| Load scene, validate frequency/TX/receivers, reject invalid input | `test_radio_simulation.py` (unit) |
+| Execute a small real simulation, valid results, dimensions | `test_radio_simulation.py` (integration, Sionna) |
+| Save and reload, reproduce from saved configuration | unit (orchestration) + integration (real re-run) |
+| Detect simulation failures | unit (FAILED records, bad solver output) + integration (real engine error) |
+| Metric definitions verified | Friis free space, P_tx + PG vs Sionna rss, ITU-R P.2040 slab |
+| GPU backend | `test_sionna_probe.py::test_cuda_backend_runs_real_simulation` + `compare_backends.py` |
+
+**Mutation check (M05):** 17 breaks (PG>1 accepted, shape check off, Prx sign, no-signal counted as covered, outdoor
+cells in stats, best_tx -1 lost, W->dBm, Friis 4pi->2pi, grid check off, failure not recorded, override ignored,
+INVALID scene accepted, space mask off, obstacle mask off, low-signal warning off, P.2040 17.98 constant, P.2040
+conductivity exponent). 17 caught; the P.2040 constant was missed at first and caught after adding a
+first-principles permittivity test.
+

@@ -2,7 +2,7 @@
 
 IFC/BIM building models + Sionna RT radio simulation + sparse-measurement reconstruction +
 LLM assistant (hybrid RAG, tool calling). Research demonstrator, built module by module
-(M00 to M10). Current module: **M04 - Radio scene builder** (M00 foundation, M01 IFC ingestion, M02 geometry, M03 spatial done).
+(M00 to M10). Current module: **M05 - Radio simulation** (M00 foundation, M01 IFC ingestion, M02 geometry, M03 spatial, M04 radio scene done).
 
 ## Quick start (WSL2 Ubuntu, Python 3.12 via uv)
 
@@ -75,3 +75,17 @@ The receiver plane sits `height_m` above the storey of the first transmitter (or
 `configs/radio_materials.yaml` and are ASSUMPTIONS until confirmed. Sionna RT 2.2.0 is in `requirements.lock`
 (or `uv pip install -r requirements-sionna.txt`). See `docs/modules/M04_radio_scene_builder.md` and
 `docs/decisions/ADR-M04-radio-scene-format.md`.
+
+## Radio simulation (M05)
+
+```bash
+python scripts/run_simulation.py                       # latest scene, configs/simulation.yaml
+python scripts/run_simulation.py --samples 5000000 --max-depth 6
+python scripts/run_simulation.py --reproduce <simulation_id>
+python scripts/validate_radio_model.py                 # Friis + single-wall checks vs ITU-R P.2040
+# -> storage/simulations/<building_id>/<simulation_id>/{simulation.json, radiomap.npz, report.md, radiomap.png}
+pytest tests/unit/test_radio_simulation.py tests/integration/test_radio_simulation.py -v -rs
+```
+Results are SIMULATED on assumed materials. Metric definitions: `docs/simulation_methodology.md`.
+GPU (CUDA/OptiX) on WSL2: `bash scripts/setup_optix_wsl.sh` then `python scripts/check_gpu.py` (see `docs/installation.md`).
+

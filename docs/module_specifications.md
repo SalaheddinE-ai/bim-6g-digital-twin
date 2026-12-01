@@ -131,3 +131,10 @@ names) + `configs/scene.yaml` + `configs/radio_materials.yaml`. Output = `storag
 `modules/scene/sionna_loader.py` (`load_in_sionna`, `preview_radio_map`). Full specification, validation codes
 and r2 changes: `docs/modules/M04_radio_scene_builder.md`.
 
+## M05 - Radio simulation engine
+
+**Contract:** `SimulationEngine(storage_root).run(building_id, scene_id=None, settings) -> SimulationResult`,
+`reproduce(simulation_id)`. Input = M04 scene package; output = `storage/simulations/<building_id>/<simulation_id>/`
+(`simulation.json`, `radiomap.npz`, report). Sionna boundary: `modules/radio/solver.py`. Metric definitions:
+`docs/simulation_methodology.md`. Details: `docs/modules/M05_radio_simulation.md`.
+
