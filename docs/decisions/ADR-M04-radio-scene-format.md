@@ -49,3 +49,12 @@ the element-level mapping.
   add/remove = add/remove one PLY + shape.
 - Changing a material thickness changes the scene id (intended).
 - Ray-tracing parameters are recorded in the manifest but executed in M05.
+
+## Addendum r2 (2026-12-01)
+
+8. **M04 reads M01 `building.json`** (optional) for storey elevations and element names. Without it the
+   scene still builds, with `STOREYS_UNAVAILABLE` / `FLOOR_FROM_GEOMETRY_MIN`.
+9. **Receiver floor = storey of the transmitter** by default, never silently the lowest geometry point.
+10. **Test fixtures are produced through the producer's schema** (`GeometryModel`, `BuildingModel`) rather
+    than hand-written JSON, so a contract change in M01/M02 breaks M04 tests instead of production data.
+11. Point-in-solid reuses `modules.spatial.geom.points_in_mesh` (M03, pure numpy) instead of a second copy.

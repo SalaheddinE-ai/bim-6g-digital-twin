@@ -9,6 +9,9 @@
 #
 # Resolution order per element: by_material_class (M02 class) -> by_ifc_type -> default.
 # Keys of by_material_class are matched case-insensitively, non-alphanumerics -> "_".
+# The M02 class is MeshRecord.material.em_material in storage/geometry/<id>/geometry.json,
+# i.e. one of the em_materials keys in configs/materials.yaml. Every such key MUST appear
+# below, otherwise M04 reports MATERIAL_CLASS_UNMAPPED and uses the IFC-type fallback.
 
 by_material_class:
   concrete:      {itu_type: concrete,     thickness_m: 0.20, status: assumption, source: "typical RC wall"}
@@ -24,6 +27,7 @@ by_material_class:
   metal:         {itu_type: metal,        thickness_m: 0.01, status: assumption, source: "steel profile / sheet"}
   steel:         {itu_type: metal,        thickness_m: 0.01, status: assumption, source: "steel profile / sheet"}
   aluminium:     {itu_type: metal,        thickness_m: 0.01, status: assumption, source: "aluminium frame"}
+  ceiling_board: {itu_type: ceiling_board, thickness_m: 0.02, status: assumption, source: "suspended ceiling tile"}
   generic:       {itu_type: concrete,     thickness_m: 0.20, status: assumption, source: "generic construction -> concrete"}
 
 by_ifc_type:

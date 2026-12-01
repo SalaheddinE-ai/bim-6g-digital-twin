@@ -60,13 +60,31 @@ def _material_value(v: Any) -> str | None:
         return None
     if isinstance(v, str):
         return v
-    if isinstance(v, dict):  # e.g. {"class": "concrete", "name": "..."}
+    if isinstance(v, dict):
+        # M02 MeshRecord.material = MaterialAssignment {"em_material": "plasterboard", "status": ...}.
+        # em_material is the radio class; ifc_material_names are NOT radio classes.
+        if "em_material" in v:
+            return v["em_material"] if isinstance(v["em_material"], str) else None
         for k in ("class", "material_class", "key", "name"):
             if isinstance(v.get(k), str):
                 return v[k]
     if isinstance(v, list) and v:
         return _material_value(v[0])
     return None
+
+
+def _material_status(v: Any) -> str | None:
+    return v.get("status") if isinstance(v, dict) and isinstance(v.get("status"), str) else None
+
+
+def read_coordinate_system(gdir: Path) -> dict[str, Any]:
+    """M02 geometry.json `coordinate_system` (empty dict if absent/unreadable)."""
+    try:
+        doc = json.loads((Path(gdir) / "geometry.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    cs = doc.get("coordinate_system") if isinstance(doc, dict) else None
+    return cs if isinstance(cs, dict) else {}
 
 
 def _mesh_value(v: Any) -> str | None:
@@ -139,6 +157,7 @@ def load_geometry(storage_root: str | Path, building_id: str) -> tuple[list[Scen
             Issue(severity="WARNING", code="GEOMETRY_JSON_MISSING", message="falling back to meshes/*.ply")
         )
 
+    excluded_by_m02: dict[str, int] = {}
     for rec in records:
         gid = _first(rec, _GID_KEYS)
         if not isinstance(gid, str):
@@ -146,6 +165,15 @@ def load_geometry(storage_root: str | Path, building_id: str) -> tuple[list[Scen
             continue
         if gid in seen:
             issues.append(Issue(severity="WARNING", code="ELEMENT_DUPLICATE", message="duplicate record ignored", global_id=gid))
+            continue
+        if rec.get("include_in_radio_scene") is False or rec.get("role") == "volume":
+            # M02 decided this element is not a radio obstacle (IfcSpace volume, failed mesh, ...)
+            seen.add(gid)
+            if isinstance(mf := _mesh_value(_first(rec, _MESH_KEYS)), str):
+                seen.add(Path(mf).stem)  # its PLY (e.g. a space volume) is not an orphan
+            excluded_by_m02[rec.get("excluded_reason") or rec.get("status") or "excluded"] = (
+                excluded_by_m02.get(rec.get("excluded_reason") or rec.get("status") or "excluded", 0) + 1
+            )
             continue
         mesh_rel = _mesh_value(_first(rec, _MESH_KEYS))
         ply = _resolve_mesh(gdir, mesh_rel, gid)
@@ -160,9 +188,12 @@ def load_geometry(storage_root: str | Path, building_id: str) -> tuple[list[Scen
                 ifc_type=normalize_ifc_type(_first(rec, _TYPE_KEYS)),
                 name=(str(n) if (n := _first(rec, _NAME_KEYS)) is not None else None),
                 material_class=_material_value(_first(rec, _MATERIAL_KEYS)),
+                material_status=_material_status(_first(rec, _MATERIAL_KEYS)),
                 ply_path=str(ply),
             )
         )
+    for reason, n in sorted(excluded_by_m02.items()):
+        issues.append(Issue(severity="INFO", code="ELEMENT_EXCLUDED_BY_M02", message=f"{n} x {reason}"))
 
     # Orphan PLY files (or no geometry.json at all): include with unknown type
     mdir = gdir / "meshes"

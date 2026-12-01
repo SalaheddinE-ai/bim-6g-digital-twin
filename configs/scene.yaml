@@ -19,8 +19,10 @@ transmitters:
 
 receiver_grid:
   resolution_m: 0.5
-  height_m: 1.2        # above floor_z_m
-  floor_z_m: null      # null = lowest z of the selected geometry (ground floor)
+  height_m: 1.2        # above the floor
+  floor_z_m: null      # explicit floor elevation (m); null = auto (see `storey`)
+  storey: null         # storey name/GlobalId, e.g. "02 - Floor"; null = storey of the first transmitter
+                       # (from storage/bim/<id>/building.json); last resort = lowest geometry point (WARNING)
   bounds_xy: null      # [xmin, ymin, xmax, ymax]; null = footprint of selected geometry
   margin_m: 0.0
   max_cells: 250000

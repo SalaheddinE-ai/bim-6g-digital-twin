@@ -236,3 +236,21 @@ def validate_mesh(mesh: Mesh) -> list[tuple[str, str]]:
     elif n_degen:
         problems.append(("MESH_SOME_DEGENERATE", f"{n_degen} zero-area triangles"))
     return problems
+
+
+def is_closed(mesh: Mesh) -> bool:
+    """True if every undirected edge is shared by exactly two triangles (watertight, manifold)."""
+    if mesh.n_triangles == 0:
+        return False
+    f = mesh.faces
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
+    _, counts = np.unique(e, axis=0, return_counts=True)
+    return bool(np.all(counts == 2))
+
+
+def contains_point(mesh: Mesh, p) -> bool:
+    """Point-in-solid test, reusing M03's ray-parity primitive (3 skewed rays, majority vote).
+    Only meaningful when is_closed(mesh)."""
+    from modules.spatial.geom import points_in_mesh  # pure numpy, tested in M03
+
+    return bool(points_in_mesh([p], mesh.vertices, mesh.faces)[0])

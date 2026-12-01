@@ -28,8 +28,8 @@ import numpy as np
 import yaml
 
 from . import materials as mat
-from .geometry_loader import hash_geometry_inputs, load_geometry
-from .ply_io import PlyError, read_ply, validate_mesh
+from .geometry_loader import hash_geometry_inputs, load_geometry, read_coordinate_system
+from .ply_io import PlyError, contains_point, is_closed, read_ply, validate_mesh
 from .receiver_grid import build_grid
 from .schemas import (
     Issue,
@@ -40,6 +40,7 @@ from .schemas import (
     SceneManifest,
     SceneObjectRecord,
 )
+from .storeys import load_element_names, load_storeys, resolve_floor, storey_ceiling
 from .xml_writer import SHAPE_PREFIX, object_name_for, relpath_posix, write_scene_xml
 
 log = logging.getLogger(__name__)
@@ -95,6 +96,9 @@ class SceneBuilder:
 
         elements, geo_issues, gdir = load_geometry(self.storage_root, building_id)
         issues += geo_issues
+        names = load_element_names(self.storage_root, building_id)  # M02 has no names: join M01
+        elements = [e.model_copy(update={"name": names[e.global_id]})
+                    if e.name is None and e.global_id in names else e for e in elements]
 
         selected = self._select(elements, config, issues)
         meshes = self._load_meshes(selected, config, issues)
@@ -119,6 +123,7 @@ class SceneBuilder:
         resolved_from: dict[str, set[str]] = {}
         counts: dict[str, int] = {}
         per_element_mat: dict[str, str] = {}
+        per_element_how: dict[str, str] = {}
         for gid, (el, _, _, _) in meshes.items():
             entry, how = mat.resolve(el, mapping)
             mid = mat.material_id(entry)
@@ -126,30 +131,77 @@ class SceneBuilder:
             resolved_from.setdefault(mid, set()).add(how)
             counts[mid] = counts.get(mid, 0) + 1
             per_element_mat[gid] = mid
+            per_element_how[gid] = how
             if how == "default":
                 issues.append(Issue(severity="INFO", code="MATERIAL_DEFAULT",
                                     message=f"{el.ifc_type} (material_class={el.material_class!r}) -> default", global_id=gid))
+        unmapped: dict[str, int] = {}
+        for gid, (el, _, _, _) in meshes.items():
+            if el.material_class and not resolved_from_el(per_element_how[gid]):
+                unmapped[el.material_class] = unmapped.get(el.material_class, 0) + 1
+        for cls, n in sorted(unmapped.items()):
+            issues.append(Issue(severity="WARNING", code="MATERIAL_CLASS_UNMAPPED",
+                                message=f"{n} objects have M02 material class {cls!r} with no entry in "
+                                f"by_material_class; IFC-type fallback used instead"))
         issues += mat.check_frequency(entries, config.simulation.frequency_hz)
         n_assumed = sum(counts[m] for m, e in entries.items() if e.status == "assumption")
         if n_assumed:
             issues.append(Issue(severity="WARNING", code="MATERIAL_ASSUMPTION",
                                 message=f"{n_assumed}/{len(meshes)} objects use radio materials marked 'assumption'"))
 
+        # Coordinate frame + storeys (M01) -> receiver floor
+        cs = read_coordinate_system(gdir)
+        offset = tuple(float(v) for v in (cs.get("origin_offset_m") or (0.0, 0.0, 0.0)))
+        if any(abs(v) > 0 for v in offset):
+            issues.append(Issue(severity="INFO", code="ORIGIN_OFFSET",
+                                message=f"M02 recentred the geometry: world = mesh + {offset}; "
+                                "transmitter/grid coordinates are in the mesh frame"))
+        storeys, st_issues = load_storeys(self.storage_root, building_id, offset)  # type: ignore[arg-type]
+        issues += st_issues
+        floor_z, floor_src, fl_issues = resolve_floor(
+            config.receiver_grid, storeys, config.transmitters, float(bmin[2]))
+        issues += fl_issues
+        ceiling = storey_ceiling(storeys, floor_z) if floor_src.startswith("storey") else None
+
         # Transmitters
+        for tx in config.transmitters:
+            p = np.asarray(tx.position)
+            for gid, (el, lo, hi, mesh) in meshes.items():
+                if np.all(p >= lo) and np.all(p <= hi) and is_closed(mesh) and contains_point(mesh, p):
+                    issues.append(Issue(severity="ERROR", code="TX_INSIDE_ELEMENT",
+                                        message=f"{tx.id} at {tx.position} lies inside solid {el.ifc_type} "
+                                        f"{el.name or ''}", global_id=gid))
+            if floor_src != "config" and (p[2] < floor_z or (ceiling is not None and p[2] > ceiling)):
+                issues.append(Issue(severity="WARNING", code="TX_NOT_ON_GRID_STOREY",
+                                    message=f"{tx.id} z={p[2]} m is not between the receiver floor "
+                                    f"{floor_z:.2f} m and the next storey {ceiling} m"))
         for tx in config.transmitters:
             p = np.asarray(tx.position)
             if meshes and (np.any(p < bmin - 1e-6) or np.any(p > bmax + 1e-6)):
                 issues.append(Issue(severity="WARNING", code="TX_OUTSIDE_BBOX",
                                     message=f"{tx.id} at {tx.position} outside scene bbox "
                                     f"{tuple(np.round(bmin, 2))}-{tuple(np.round(bmax, 2))}"))
-            inside = [gid for gid, (_, lo, hi, _) in meshes.items()
-                      if np.all(p > lo + 1e-3) and np.all(p < hi - 1e-3) and np.min(hi - lo) < 1.0]
+            # Non-closed meshes cannot be tested exactly: fall back to the thin-element bbox heuristic
+            inside = [gid for gid, (_, lo, hi, mesh) in meshes.items()
+                      if np.all(p > lo + 1e-3) and np.all(p < hi - 1e-3) and np.min(hi - lo) < 1.0
+                      and not is_closed(mesh)]
             if inside:
                 issues.append(Issue(severity="WARNING", code="TX_INSIDE_ELEMENT_BBOX",
-                                    message=f"{tx.id} lies inside the bbox of thin element(s) {inside[:3]}"))
+                                    message=f"{tx.id} lies inside the bbox of thin non-watertight element(s) "
+                                    f"{inside[:3]} (exact test impossible)"))
 
-        grid, grid_issues = build_grid(config.receiver_grid, bmin, bmax)
+        grid, grid_issues = build_grid(config.receiver_grid, bmin, bmax, floor_z, floor_src)
         issues += grid_issues
+        # Receiver plane must not run through a slab (e.g. floor taken from footing bottoms)
+        gx0, gy0 = grid.center[0] - grid.size[0] / 2, grid.center[1] - grid.size[1] / 2
+        gx1, gy1 = gx0 + grid.size[0], gy0 + grid.size[1]
+        cutting = [gid for gid, (el, lo, hi, _) in meshes.items()
+                   if el.ifc_type == "IfcSlab" and lo[2] + 1e-3 < grid.z_m < hi[2] - 1e-3
+                   and lo[0] < gx1 and hi[0] > gx0 and lo[1] < gy1 and hi[1] > gy0]
+        if cutting:
+            issues.append(Issue(severity="WARNING", code="GRID_INSIDE_SLAB",
+                                message=f"receiver plane z={grid.z_m} m passes through {len(cutting)} slab(s)",
+                                global_id=cutting[0]))
 
         # Identity + output dir
         geo_hash = hash_geometry_inputs([m[0] for m in meshes.values()], gdir) if meshes else "none"
@@ -172,6 +224,7 @@ class SceneBuilder:
                 object_name=oname, shape_id=SHAPE_PREFIX + oname, global_id=gid,
                 ifc_type=el.ifc_type, name=el.name, material_class=el.material_class,
                 radio_material_id=per_element_mat[gid],
+                material_resolved_from=per_element_how[gid], material_status=el.material_status,
                 ply_relpath=relpath_posix(el.ply_path, scene_dir),
                 n_vertices=mesh.n_vertices, n_triangles=mesh.n_triangles,
                 bbox_min=tuple(float(v) for v in lo), bbox_max=tuple(float(v) for v in hi),
@@ -189,7 +242,8 @@ class SceneBuilder:
             scene_id=scene_id, building_id=building_id, scenario_id=config.scenario_id,
             created_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
             frequency_hz=config.simulation.frequency_hz, scene_xml="scene.xml",
-            geometry_dir=relpath_posix(gdir, scene_dir), geometry_input_sha256=geo_hash,
+            geometry_dir=relpath_posix(gdir, scene_dir), origin_offset_m=offset, storeys=storeys,
+            geometry_input_sha256=geo_hash,
             config_sha256=cfg_hash,
             bbox_min=tuple(float(v) for v in bmin), bbox_max=tuple(float(v) for v in bmax),
             objects=objects, radio_materials=material_records,
@@ -260,6 +314,11 @@ class SceneBuilder:
         return meshes
 
 
+def resolved_from_el(how: str) -> bool:
+    """True if the radio material came from the element's own (M02) material class."""
+    return how.startswith("material_class:")
+
+
 # ---------------------------------------------------------------------- #
 def render_report(m: SceneManifest) -> str:
     by_sev = {s: [i for i in m.issues if i.severity == s] for s in ("ERROR", "WARNING", "INFO")}
@@ -277,6 +336,8 @@ def render_report(m: SceneManifest) -> str:
         f"- BBox (m): min {tuple(round(v, 2) for v in m.bbox_min)} max {tuple(round(v, 2) for v in m.bbox_max)}",
         f"- Receiver grid: {g.n_cells_x} x {g.n_cells_y} cells of {g.cell_size[0]} m at z = {g.z_m} m "
         f"(center {g.center}, size {g.size})",
+        f"- Receiver floor: z = {g.floor_z_m} m from `{g.floor_source}` | storeys: "
+        + (", ".join(f"{s.name} @ {s.elevation_m:g} m" for s in m.storeys) or "none"),
         f"- Geometry SHA-256: `{m.geometry_input_sha256[:16]}...` | Config SHA-256: `{m.config_sha256[:16]}...`",
         "",
         "## Objects by IFC type",

@@ -54,16 +54,31 @@ def _tree_hash(d: Path) -> str:
 
 # ----------------------------- geometry loader ---------------------------- #
 def test_loader_reads_m02_export(storage):
+    """Real M02 contract: radio class in material.em_material, include_in_radio_scene honoured."""
     els, issues, gdir = load_geometry(storage, BID)
-    assert len(els) == len(TWO_ROOM_ELEMENTS) + 1  # + the space
+    assert len(els) == len(TWO_ROOM_ELEMENTS)  # space volume + untessellated curtain wall excluded
     assert not [i for i in issues if i.severity == "ERROR"]
-    door = next(e for e in els if e.name == "D01")
+    assert "ELEMENT_EXCLUDED_BY_M02" in {i.code for i in issues}
+    door = next(e for e in els if e.global_id == "4DOOR000000000000000D1")
     assert door.ifc_type == "IfcDoor" and door.material_class == "wood"
+    assert door.material_status == "assumed_from_name"
+    assert door.name is None  # M02 carries no names; the builder joins them from M01
     assert Path(door.ply_path).is_file()
+    part = next(e for e in els if e.global_id == "3PART000000000000000p1")
+    assert part.material_class == "plasterboard"
+
+
+def test_loader_reads_legacy_elements_layout(tmp_path):
+    make_two_room_building(tmp_path, BID, geometry_json_style="elements")
+    els, _, _ = load_geometry(tmp_path, BID)
+    assert len(els) == len(TWO_ROOM_ELEMENTS) + 1  # legacy layout has no M02 flags: space kept here...
+    assert next(e for e in els if e.name == "D01").material_class == "wood"
+    res = _build(tmp_path)
+    assert "IfcSpace" not in {o.ifc_type for o in res.manifest.objects}  # ...and dropped by the builder
 
 
 def test_loader_accepts_dict_keyed_by_global_id(tmp_path):
-    gdir = make_two_room_building(tmp_path, BID)
+    gdir = make_two_room_building(tmp_path, BID, geometry_json_style="elements")
     doc = json.loads((gdir / "geometry.json").read_text())
     doc["elements"] = {r.pop("global_id"): r for r in doc["elements"]}
     (gdir / "geometry.json").write_text(json.dumps(doc))
@@ -152,7 +167,7 @@ def test_material_assignment(storage):
 
 def test_coordinates_preserved(storage):
     m = _build(storage).manifest
-    np.testing.assert_allclose(m.bbox_min, (-0.2, -0.2, -0.25), atol=1e-5)
+    np.testing.assert_allclose(m.bbox_min, (-0.2, -0.2, -1.0), atol=1e-5)  # footing bottom
     np.testing.assert_allclose(m.bbox_max, (10.2, 6.2, 3.25), atol=1e-5)
     door = next(o for o in m.objects if o.name == "D01")
     np.testing.assert_allclose(door.bbox_min, (4.98, 2.0, 0.0), atol=1e-5)
@@ -240,9 +255,17 @@ def test_transmitter_outside_building_warns(storage):
     assert "TX_OUTSIDE_BBOX" in {i.code for i in res.manifest.issues}
 
 
-def test_transmitter_inside_wall_warns(storage):
+def test_transmitter_inside_wall_rejected(storage):
+    # M04 r2: closed meshes get an exact point-in-solid test -> ERROR (was a bbox WARNING)
     res = _build(storage, _cfg(transmitters=[{"id": "AP_W", "position": [5.0, 1.0, 1.5]}]))
-    assert "TX_INSIDE_ELEMENT_BBOX" in {i.code for i in res.manifest.issues}
+    assert not res.ok
+    errs = [i for i in res.manifest.issues if i.code == "TX_INSIDE_ELEMENT"]
+    assert errs and errs[0].global_id == "3PART000000000000000p1"
+
+
+def test_transmitter_next_to_wall_accepted(storage):
+    res = _build(storage, _cfg(transmitters=[{"id": "AP_N", "position": [4.9, 1.0, 1.5]}]))
+    assert res.ok and "TX_INSIDE_ELEMENT" not in {i.code for i in res.manifest.issues}
 
 
 def test_z_range_selects_storey(storage):

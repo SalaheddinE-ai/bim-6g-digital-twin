@@ -58,3 +58,20 @@ one test fail. Re-run this kind of check whenever a module's tests look "too gre
 no canonical order, probes inside the element, wrong inside-length sign, connectivity via adjacency, frame
 not converted, kind validation off, ambiguity ignored, crossings not merged, probe cap 80). All are caught.
 Two were caught only after adding a test (the ray vote; the cap regression is caught by the real-building test).
+
+## M04 acceptance criteria
+
+| Criterion | Evidence |
+|---|---|
+| Scene generation, XML consistency, determinism, rebuild from saved config, M02 immutability | `test_scene_builder.py` |
+| Config / PLY / ITU band validation, invalid scene rejection | `test_scene_contracts.py`, `test_scene_builder.py` |
+| Real M02/M01 contract, material resolution, receiver floor, exact TX check | `test_scene_m02_contract.py` (fixture built with M02 `GeometryModel` + M01 `BuildingModel`) |
+| Real building consistency with M02 (objects, material counts, floor, names) | `test_scene_real_building.py` (NOT RUN without storage output) |
+| Loaded successfully by Sionna RT (objects, names, materials, thickness, frequency), smoke radio map | `test_scene_sionna.py` + `scripts/build_scene.py --load-sionna --preview` (BLOCKED without Sionna) |
+
+**Mutation check (M04 r2):** 11 deliberate breaks (em_material ignored, include_in_radio_scene ignored, floor =
+geometry min, storey picks lowest, origin offset not applied, names not joined, exact TX test off, slab check off,
+unmapped class silent, ceiling_board mapping removed, per-object resolution lost). All 11 caught.
+**Lesson (M04 r1):** 57 green tests did not detect three real-data defects because the fixture's JSON layout
+was hand-written; fixtures must be produced through the upstream module's schema.
+

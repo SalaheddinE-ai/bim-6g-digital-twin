@@ -16,8 +16,14 @@ from .schemas import Issue, ReceiverGridRecord, ReceiverGridSettings
 
 
 def build_grid(
-    settings: ReceiverGridSettings, bbox_min: np.ndarray, bbox_max: np.ndarray
+    settings: ReceiverGridSettings,
+    bbox_min: np.ndarray,
+    bbox_max: np.ndarray,
+    floor_z: float | None = None,
+    floor_source: str = "geometry_min",
 ) -> tuple[ReceiverGridRecord, list[Issue]]:
+    """`floor_z` comes from storeys.resolve_floor; None keeps the legacy rule
+    (settings.floor_z_m, else lowest geometry point)."""
     issues: list[Issue] = []
     if settings.bounds_xy is not None:
         xmin, ymin, xmax, ymax = settings.bounds_xy
@@ -33,7 +39,12 @@ def build_grid(
     size = (nx * r, ny * r)
     cx = xmin + size[0] / 2.0
     cy = ymin + size[1] / 2.0
-    floor = float(bbox_min[2]) if settings.floor_z_m is None else settings.floor_z_m
+    if floor_z is not None:
+        floor = float(floor_z)
+    elif settings.floor_z_m is not None:
+        floor, floor_source = float(settings.floor_z_m), "config"
+    else:
+        floor = float(bbox_min[2])
     z = floor + settings.height_m
 
     if nx * ny > settings.max_cells:
@@ -65,6 +76,8 @@ def build_grid(
         n_cells_x=nx,
         n_cells_y=ny,
         z_m=round(z, 6),
+        floor_z_m=round(floor, 6),
+        floor_source=floor_source,
     )
     return rec, issues
 

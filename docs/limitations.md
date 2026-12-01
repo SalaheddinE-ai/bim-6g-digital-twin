@@ -62,3 +62,22 @@
 27. Access points must be supplied by the user (the BIM has none); a position outside every space is allowed
     and flagged. Room details for a room with duplicate names need a GlobalId.
 28. Reloaded graphs read float32 PLY meshes: distances can differ by ~2e-7 m from the in-memory build.
+
+## M04 limitations
+
+29. **Radio materials are assumptions twice over:** M02 guesses the class from IFC material names, M04 picks
+    an ITU type and a thickness per class (`configs/radio_materials.yaml`). Thickness is per class, not per
+    element (no layer thicknesses in M01). Composite walls (e.g. concrete block + plasterboard) take the
+    M02 priority class only.
+30. **Solid walls, thin-slab model:** Sionna RT treats each surface as a slab of the configured thickness;
+    M02 solids have two faces per wall, so through-wall loss is applied twice. Not corrected in M04; to be
+    quantified in M05 (single-wall solid vs single-plane test) before any absolute power claim.
+31. Receiver plane: one horizontal plane over the whole-building bbox (73 x 55.5 m on the sample), not masked
+    to the footprint/rooms; one storey per scene build.
+32. Exact transmitter containment only for watertight meshes (255/476 on the sample); others use a bbox
+    heuristic.
+33. Coordinates (TX, grid) are in the M02 **mesh frame**; M03 queries default to the **world frame**. Identical
+    on the sample (origin_offset_m = 0) but must be converted when M02 recentres a building.
+34. Sionna load/smoke tests have been run only on the user's machine (sandbox has no Sionna); results must be
+    recorded from that run.
+

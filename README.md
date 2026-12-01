@@ -2,7 +2,7 @@
 
 IFC/BIM building models + Sionna RT radio simulation + sparse-measurement reconstruction +
 LLM assistant (hybrid RAG, tool calling). Research demonstrator, built module by module
-(M00 to M10). Current module: **M03 - Spatial reasoning** (M00 foundation, M01 IFC ingestion, M02 geometry done).
+(M00 to M10). Current module: **M04 - Radio scene builder** (M00 foundation, M01 IFC ingestion, M02 geometry, M03 spatial done).
 
 ## Quick start (WSL2 Ubuntu, Python 3.12 via uv)
 
@@ -60,3 +60,18 @@ eng.add_access_point("AP_001", (22.7, 46.0, 2.5))
 eng.find_elements_between_positions((22.7, 46.0, 2.5), (30.0, 40.0, 1.2))
 ```
 Room relations are derived from geometry and labelled `provenance="geometry"` (see docs/limitations.md).
+
+## Radio scene (M04)
+
+```bash
+python scripts/build_scene.py                                  # building auto-detected, configs/scene.yaml
+python scripts/build_scene.py --load-sionna --preview          # + real Sionna RT load and small radio-map smoke test
+# -> storage/scenes/<building_id>/<scene_id>/{scene.xml, scene_manifest.json, validation_report.md, ...}
+pytest tests/unit/test_scene_* tests/integration/test_scene_* -v -rs
+```
+Inputs: M02 geometry (radio class = `material.em_material`) + M01 `building.json` (storeys, names).
+The receiver plane sits `height_m` above the storey of the first transmitter (or `receiver_grid.storey` /
+`floor_z_m` in `configs/scene.yaml`). Radio materials (ITU type + thickness) live in
+`configs/radio_materials.yaml` and are ASSUMPTIONS until confirmed. Sionna RT 2.2.0 is in `requirements.lock`
+(or `uv pip install -r requirements-sionna.txt`). See `docs/modules/M04_radio_scene_builder.md` and
+`docs/decisions/ADR-M04-radio-scene-format.md`.

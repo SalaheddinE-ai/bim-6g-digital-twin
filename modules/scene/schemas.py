@@ -78,7 +78,12 @@ class ReceiverGridSettings(_Strict):
     resolution_m: float = Field(0.5, gt=0.05, le=10.0)
     height_m: float = Field(1.2, ge=0.0, le=10.0, description="above floor_z_m")
     floor_z_m: float | None = Field(
-        None, description="Floor elevation (m). None = lowest point of the selected geometry"
+        None,
+        description="Floor elevation (m, mesh frame). None = auto: storey given by `storey`, else the "
+        "storey of the first transmitter (M01 building.json), else lowest geometry point (WARNING)",
+    )
+    storey: str | None = Field(
+        None, description="IfcBuildingStorey name or GlobalId whose elevation is the floor (if floor_z_m is None)"
     )
     # Optional XY bounds [xmin, ymin, xmax, ymax]; None = building footprint + margin
     bounds_xy: tuple[float, float, float, float] | None = None
@@ -162,8 +167,19 @@ class SceneElement(BaseModel):
     global_id: str
     ifc_type: str = "Unknown"
     name: str | None = None
-    material_class: str | None = None
+    material_class: str | None = None  # M02 MeshRecord.material.em_material
+    material_status: str | None = None  # M02 MeshRecord.material.status (assumed_from_name, ...)
     ply_path: str  # absolute path on disk
+
+
+class StoreyRecord(BaseModel):
+    """IfcBuildingStorey from M01 building.json, elevation in the M02 mesh frame."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    global_id: str | None
+    name: str | None
+    elevation_m: float
 
 
 class Issue(BaseModel):
@@ -185,6 +201,8 @@ class SceneObjectRecord(BaseModel):
     name: str | None
     material_class: str | None
     radio_material_id: str
+    material_resolved_from: str | None = None  # material_class:<c> | ifc_type:<T> | default
+    material_status: str | None = None  # M02 MaterialAssignment.status
     ply_relpath: str  # relative to scene.xml
     n_vertices: int
     n_triangles: int
@@ -214,12 +232,14 @@ class ReceiverGridRecord(BaseModel):
     n_cells_x: int
     n_cells_y: int
     z_m: float
+    floor_z_m: float | None = None
+    floor_source: str = "unknown"  # config | storey:<name> | storey_of_tx:<name> | geometry_min
 
 
 class SceneManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: str = "m04.v1"
+    schema_version: str = "m04.v2"
     scene_id: str
     building_id: str
     scenario_id: str
@@ -228,6 +248,8 @@ class SceneManifest(BaseModel):
     frequency_hz: float
     scene_xml: str
     geometry_dir: str
+    origin_offset_m: Vec3 = (0.0, 0.0, 0.0)  # M02: world_m = mesh_m + origin_offset_m
+    storeys: list[StoreyRecord] = []
     geometry_input_sha256: str
     config_sha256: str
     bbox_min: Vec3

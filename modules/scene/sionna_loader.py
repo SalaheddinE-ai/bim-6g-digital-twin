@@ -50,6 +50,8 @@ class LoadReport:
     frequency_hz: float = 0.0
     transmitters: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    unverified_checks: list[str] = field(default_factory=list)  # attributes this Sionna version hides
+    unverified: set[str] = field(default_factory=set, repr=False)
 
     @property
     def ok(self) -> bool:
@@ -58,6 +60,7 @@ class LoadReport:
 
     def to_dict(self) -> dict:
         d = self.__dict__.copy()
+        d.pop("unverified", None)
         d["ok"] = self.ok
         return d
 
@@ -115,9 +118,24 @@ def load_in_sionna(scene_dir: str | Path):
             continue
         rm = obj.radio_material
         want = by_mat[rec.radio_material_id]
+        got_name = getattr(rm, "name", None)
+        # Sionna may strip the "mat-" prefix of the XML id (as it strips "mesh-" from shapes)
+        if got_name is not None and got_name.removeprefix("mat-") != want.material_id.removeprefix("mat-"):
+            rep.material_mismatches.append(f"{name}: material {got_name} != {want.material_id}")
+            continue
         got_type = getattr(rm, "itu_type", None)
-        if got_type is not None and got_type != want.itu_type:
+        if got_type is None:
+            rep.unverified.add("itu_type")
+        elif got_type != want.itu_type:
             rep.material_mismatches.append(f"{name}: {got_type} != {want.itu_type}")
+        try:
+            got_t = float(np.asarray(rm.thickness).ravel()[0])
+        except Exception:  # noqa: BLE001 - attribute layout differs between versions
+            rep.unverified.add("thickness")
+        else:
+            if abs(got_t - want.thickness_m) > 1e-6 + 1e-5 * want.thickness_m:
+                rep.material_mismatches.append(f"{name}: thickness {got_t} != {want.thickness_m}")
+    rep.unverified_checks = sorted(rep.unverified)
     if rep.unexpected_objects:
         rep.errors.append(f"{len(rep.unexpected_objects)} objects in Sionna scene not in manifest")
     return scene, manifest, rep

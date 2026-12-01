@@ -121,3 +121,13 @@ pytest tests/unit/test_spatial_* -v                      # no IFC needed
 pytest tests/integration/test_spatial_engine.py          # synthetic building, hand-checked
 pytest tests/integration/test_spatial_real_ifc.py        # real building acceptance
 ```
+
+## M04 - Radio scene builder
+
+**Contract:** `SceneBuilder(storage_root, project_root).build(building_id, SceneConfig) -> BuildResult`
+(`manifest: SceneManifest`, `scene_dir`). Inputs = M02 geometry (+ optional M01 building.json for storeys and
+names) + `configs/scene.yaml` + `configs/radio_materials.yaml`. Output = `storage/scenes/<building_id>/<scene_id>/`
+(Mitsuba 3 XML for `sionna.rt.load_scene(..., merge_shapes=False)` + manifest). Sionna boundary:
+`modules/scene/sionna_loader.py` (`load_in_sionna`, `preview_radio_map`). Full specification, validation codes
+and r2 changes: `docs/modules/M04_radio_scene_builder.md`.
+
