@@ -109,3 +109,12 @@ PASSED on the same run, so Sionna RT itself works on the machine.
 5. Preview test now asserts the load first (the TypeError "scene must be an instance of Scene" was a
    consequence of the failed load, not a second defect).
 
+## Revision r4 (2026-12-01) - wall model
+`SceneConfig.wall_model` = `calibrated` (default) | `half` | `full`; physics in `modules/scene/p2040.py`;
+`RadioMaterialRecord` gains `nominal_thickness_m`, `wall_model`, `calibration`, `target_loss_db`,
+`two_face_loss_db`, `oblique_error_db` (schema m04.v3); the report shows them. Default AP moved to Lobby 102
+(`configs/scene.yaml`), old AP in `configs/scene_ap_electrical.yaml`; default ray tracing depth 8, 1e7 samples
+(from the M05 sweep). Tests: `tests/unit/test_scene_wall_model.py` (two faces = one slab at 2.4-28 GHz for 6
+materials, values observed in Sionna reproduced analytically, opaque/transparent, builder writes what it records,
+half/full, scene id, config); integration: solid_calibrated = plane within 0.3 dB in Sionna, P.2040 parameters =
+installed Sionna table. Mutation check: 8/8 caught.

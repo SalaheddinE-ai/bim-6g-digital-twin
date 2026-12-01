@@ -28,6 +28,7 @@ import numpy as np
 import yaml
 
 from . import materials as mat
+from . import p2040
 from .geometry_loader import hash_geometry_inputs, load_geometry, read_coordinate_system
 from .ply_io import PlyError, contains_point, is_closed, read_ply, validate_mesh
 from .receiver_grid import build_grid
@@ -72,6 +73,30 @@ def _copy_mesh(src: str | Path, scene_dir: Path, object_name: str) -> str:
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dst)
     return f"meshes/{object_name}.ply"
+
+
+def _material_record(mid: str, e: RadioMaterialEntry, config: SceneConfig, resolved: list[str],
+                     n: int) -> RadioMaterialRecord:
+    """Apply the wall model: per-face thickness written to scene.xml + its documented accuracy."""
+    f = config.simulation.frequency_hz
+    nominal = e.thickness_m
+    how = None
+    if config.wall_model == "full":
+        face = nominal
+    elif config.wall_model == "half":
+        face = nominal / 2
+    else:
+        face, how = p2040.calibrated_thickness(e.itu_type, nominal, f)
+    target = p2040.slab_loss_db(e.itu_type, nominal, f)
+    two = p2040.two_face_loss_db(e.itu_type, face, f)
+    finite = np.isfinite(target) and target <= p2040.OPAQUE_DB
+    return RadioMaterialRecord(
+        material_id=mid, itu_type=e.itu_type, thickness_m=round(face, 9), nominal_thickness_m=nominal,
+        wall_model=config.wall_model, calibration=how,
+        target_loss_db=round(target, 4) if finite else None,
+        two_face_loss_db=round(two, 4) if np.isfinite(two) and two <= 2 * p2040.OPAQUE_DB else None,
+        oblique_error_db=p2040.oblique_errors_db(e.itu_type, nominal, face, f) if finite else {},
+        status=e.status, source=e.source, resolved_from=resolved, n_objects=n)
 
 
 def load_config(path: str | Path) -> SceneConfig:
@@ -251,9 +276,7 @@ class SceneBuilder:
                 bbox_min=tuple(float(v) for v in lo), bbox_max=tuple(float(v) for v in hi),
             ))
         material_records = [
-            RadioMaterialRecord(material_id=mid, itu_type=e.itu_type, thickness_m=e.thickness_m,
-                                status=e.status, source=e.source,
-                                resolved_from=sorted(resolved_from[mid]), n_objects=counts[mid])
+            _material_record(mid, e, config, sorted(resolved_from[mid]), counts[mid])
             for mid, e in sorted(entries.items())
         ]
         write_scene_xml(scene_dir / "scene.xml", objects, material_records)
@@ -369,9 +392,16 @@ def render_report(m: SceneManifest) -> str:
         "",
         "## Radio materials (ITU-R P.2040 via Sionna RT)",
         "",
-        "| id | ITU type | thickness (m) | status | objects | resolved from |",
-        "|---|---|---:|---|---:|---|",
-        *[f"| {r.material_id} | {r.itu_type} | {r.thickness_m} | {r.status} | {r.n_objects} | {', '.join(r.resolved_from)} |"
+        f"Wall model: `{m.radio_materials[0].wall_model if m.radio_materials else '-'}` "
+        "(BIM solids have two faces; Sionna applies the slab model at each face).",
+        "",
+        "| id | ITU type | nominal d (m) | per-face d in XML (m) | P.2040 slab loss (dB) | two-face loss (dB) "
+        "| error at 0/30/45/60 deg (dB) | status | objects | resolved from |",
+        "|---|---|---:|---:|---:|---:|---|---|---:|---|",
+        *[f"| {r.material_id} | {r.itu_type} | {r.nominal_thickness_m} | {r.thickness_m:.4g} | "
+          f"{r.target_loss_db} | {r.two_face_loss_db} | "
+          f"{' / '.join(str(v) for v in r.oblique_error_db.values()) or r.calibration} | {r.status} | "
+          f"{r.n_objects} | {', '.join(r.resolved_from)} |"
           for r in m.radio_materials],
         "",
         "## Transmitters",

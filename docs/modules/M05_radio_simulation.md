@@ -71,3 +71,13 @@ a `FAILED` record with the error, saved like a successful one.
   coverage (`LOW_INDOOR_SIGNAL_FRACTION`). `scripts/sweep_simulation.py` separates sampling/depth limits;
   `configs/scene_ap_lobby.yaml` places the AP in Lobby 102 (checked VALID by M04, located by M03).
 
+## Revision r3 (2026-12-01) - results from the user's machine and wall-model fix
+- 383 passed, 1 BLOCKED (CUDA/OptiX).
+- Validation (LLVM, 4e6 samples, 2.96 s): Friis median deviation -0.004 dB (max 0.008 dB); single-surface wall vs
+  ITU-R P.2040: concrete 24.699/24.683, plasterboard 4.581/4.573, wood 1.327/1.320, glass 2.896/2.887 dB;
+  solid_full / plane = 2.0 for all four. -> M04 r4 `wall_model: calibrated`; validation gains `solid_calibrated`
+  (integration test: within 0.3 dB of plane).
+- Sweep (wall_model full, i.e. pre-r4): AP in Electrical 125: indoor cells reached 10.7% (1e6, depth 5) to 70.9%
+  (1e7, depth 12); AP in Lobby 102: 60.2% to 94.3%. Coverage >= -82 dBm changes < 1 point from depth 8 to 12 but
+  +10 points from 1e6 to 1e7 samples -> defaults depth 8, 1e7 samples; sweep now 1e7/3e7/1e8 with a convergence column.
+

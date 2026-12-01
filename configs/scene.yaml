@@ -13,7 +13,7 @@ rx_array: {num_rows: 1, num_cols: 1, vertical_spacing: 0.5, horizontal_spacing: 
 
 transmitters:
   - id: AP_001
-    position: [22.7, 46.0, 2.5]   # same AP as the M03 README example
+    position: [11.68, 25.85, 2.5] # Lobby 102 (M03 representative point); M04 VALID. Old: Electrical 125, see scene_ap_electrical.yaml
     power_dbm: 20
     orientation: [0.0, 0.0, 0.0]
 
@@ -29,8 +29,8 @@ receiver_grid:
 
 # Recorded in the manifest and consumed by M05 (RadioMapSolver arguments)
 ray_tracing:
-  max_depth: 5
-  samples_per_tx: 1000000
+  max_depth: 8               # M05 sweep: coverage changes < 1 point from depth 8 to 12
+  samples_per_tx: 10000000    # M05 sweep: 1e6 -> 1e7 still +10 points; convergence check pending
   los: true
   specular_reflection: true
   diffuse_reflection: false
@@ -45,3 +45,6 @@ geometry:
   z_range_m: null      # e.g. [-0.5, 4.0] to keep only the ground storey (faster simulation)
 
 radio_materials_file: configs/radio_materials.yaml
+
+# calibrated | half | full - see ADR-M04 addendum r4 and docs/simulation_methodology.md
+wall_model: calibrated

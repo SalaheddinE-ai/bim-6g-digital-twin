@@ -128,6 +128,12 @@ class SceneConfig(_Strict):
     ray_tracing: RayTracingSettings = RayTracingSettings()
     geometry: GeometrySelection = GeometrySelection()
     radio_materials_file: str = "configs/radio_materials.yaml"
+    # How material thickness is written for BIM solids (a ray crosses two faces of a closed solid,
+    # and Sionna applies the slab model at each face - M05 validation: 2.0x the dB loss with "full"):
+    #   calibrated - per material/thickness/frequency so that two faces = one ITU-R P.2040 slab (default)
+    #   half       - d/2 per face (simple, up to ~1.6 dB too lossy per concrete wall at 5 GHz)
+    #   full       - d per face (double counting; only to reproduce pre-r4 results)
+    wall_model: Literal["calibrated", "half", "full"] = "calibrated"
 
     @model_validator(mode="after")
     def _unique_tx(self) -> SceneConfig:
@@ -215,7 +221,13 @@ class RadioMaterialRecord(BaseModel):
 
     material_id: str  # bsdf id in XML
     itu_type: str
-    thickness_m: float
+    thickness_m: float  # value WRITTEN to scene.xml (per-face thickness Sionna uses)
+    nominal_thickness_m: float | None = None  # physical thickness from radio_materials.yaml
+    wall_model: str | None = None  # calibrated | half | full
+    calibration: str | None = None  # calibrated | opaque_half | transparent | None
+    target_loss_db: float | None = None  # ITU-R P.2040 single slab, normal incidence, scene frequency
+    two_face_loss_db: float | None = None  # 2 x slab(thickness_m), normal incidence
+    oblique_error_db: dict[str, float] = {}  # two-face minus single-slab loss (TE) by angle
     status: str
     source: str
     resolved_from: list[str]  # e.g. ["material_class:concrete", "ifc_type:IfcWall"]
@@ -239,7 +251,7 @@ class ReceiverGridRecord(BaseModel):
 class SceneManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: str = "m04.v2"
+    schema_version: str = "m04.v3"
     scene_id: str
     building_id: str
     scenario_id: str

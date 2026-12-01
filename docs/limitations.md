@@ -87,8 +87,8 @@
 36. Results are simulations on assumed materials, uncalibrated against measurements (M06 adds measurements).
 37. Monte-Carlo radio maps: cells far behind several walls may receive no ray at the configured depth/samples; they
     are reported as "no signal", which is not the same as "no coverage". Check `indoor_signal_fraction`.
-38. The single-wall experiment quantifies the solid-wall double counting (#30) but M05 does not correct it; the choice
-    (half thickness, mid-surfaces, or documented bias) is a decision for the user after reading the validation result.
+38. Solid-wall double counting (#30) measured as exactly 2.0x and corrected in M04 r4 by a calibrated per-face
+    thickness (exact at normal incidence only). Results produced before r4 (`wall_model: full`) overestimate wall loss.
 39. Only the M04 receiver plane (one storey, one height); no 3D/volumetric maps, no per-receiver CIR, no SINR model
     beyond what Sionna reports.
 40. Diffraction is off by default (scene config); enabling it changes results and must be part of the validation.
@@ -96,4 +96,7 @@
     LLVM statistically (`compare_backends.py`); WSL2 timings are not benchmarks.
 42. Sionna RT shares one name space between objects, radio materials and devices; M04 guards scene XML and
     transmitter ids, but any hand-written scene must respect it too (validation scenes do).
+43. Calibrated wall model: residual transmission error grows with incidence angle (45 deg: up to 1.8 dB, 60 deg: up to
+    3.4 dB for glass at 5 GHz, TE); reflection from solids is not validated; calibration assumes single-material walls
+    (composite walls use the M02 priority class only).
 

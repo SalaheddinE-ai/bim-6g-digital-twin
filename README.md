@@ -72,7 +72,8 @@ pytest tests/unit/test_scene_* tests/integration/test_scene_* -v -rs
 Inputs: M02 geometry (radio class = `material.em_material`) + M01 `building.json` (storeys, names).
 The receiver plane sits `height_m` above the storey of the first transmitter (or `receiver_grid.storey` /
 `floor_z_m` in `configs/scene.yaml`). Radio materials (ITU type + thickness) live in
-`configs/radio_materials.yaml` and are ASSUMPTIONS until confirmed. Sionna RT 2.2.0 is in `requirements.lock`
+`configs/radio_materials.yaml` and are ASSUMPTIONS until confirmed. `wall_model: calibrated` (default) corrects the
+double wall crossing of BIM solids (see `docs/simulation_methodology.md`). Sionna RT 2.2.0 is in `requirements.lock`
 (or `uv pip install -r requirements-sionna.txt`). See `docs/modules/M04_radio_scene_builder.md` and
 `docs/decisions/ADR-M04-radio-scene-format.md`.
 
@@ -83,7 +84,7 @@ python scripts/run_simulation.py                       # latest scene, configs/s
 python scripts/run_simulation.py --samples 5000000 --max-depth 6
 python scripts/run_simulation.py --reproduce <simulation_id>
 python scripts/validate_radio_model.py                 # Friis + single-wall checks vs ITU-R P.2040
-python scripts/sweep_simulation.py                     # reached cells vs samples / max_depth
+python scripts/sweep_simulation.py                     # convergence: 1e7/3e7/1e8 samples x depth 8/12
 # -> storage/simulations/<building_id>/<simulation_id>/{simulation.json, radiomap.npz, report.md, radiomap.png}
 pytest tests/unit/test_radio_simulation.py tests/integration/test_radio_simulation.py -v -rs
 ```

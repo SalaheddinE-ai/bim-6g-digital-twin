@@ -49,3 +49,11 @@ parameters, seed, settings hash, backend variant, software versions, timings) in
 Bit-identical results are expected only for the same backend and seed; LLVM and CUDA differ statistically
 (`scripts/compare_backends.py`). Timings measured under WSL2 (especially CUDA/OptiX) are not representative of native
 performance and must not be reported as benchmarks.
+
+## Wall model (M04 r4)
+BIM elements are closed solids; Sionna RT applies the ITU-R P.2040 slab model (material thickness) at every surface a
+ray crosses, so a wall is crossed as two slabs. Measured: `full` thickness = 2.0x the single-slab loss in dB.
+Default `calibrated`: per-face thickness d_eff with 2 L(d_eff) = L(d) at normal incidence and the scene frequency.
+Exact at normal incidence; residual (TE, 5 GHz) at 45 deg: concrete +1.0, plasterboard -0.4, wood -0.2, glass -1.8 dB;
+at 60 deg up to -3.4 dB (glass). Reflections from the front face use the per-face thickness and are not yet
+validated against P.2040 reflection coefficients.

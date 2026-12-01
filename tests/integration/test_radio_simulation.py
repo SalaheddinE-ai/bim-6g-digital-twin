@@ -123,6 +123,8 @@ def test_physics_validation_free_space_and_single_wall(tmp_path):
             p2040_slab_loss_db(w["itu_type"], w["thickness_m"], 5e9), abs=1.0
         ), w
         assert w["solid_full_loss_db"] is not None and w["solid_half_loss_db"] is not None
+        # M04 r4 fix: a closed solid with the calibrated per-face thickness loses what one slab loses
+        assert w["solid_calibrated_loss_db"] == pytest.approx(w["plane_loss_db"], abs=0.3), w
 
 
 def _real_scene():
@@ -158,3 +160,30 @@ def test_real_building_simulation(tmp_path):
     assert res.ok, res.record.error
     s = res.record.summary
     assert s.indoor_cells > 0 and s.indoor_cells_with_signal > 0
+
+
+def test_p2040_table_matches_installed_sionna():
+    """modules/scene/p2040.py parameters (a, b, c, d) must equal Sionna's for the band containing 5 GHz."""
+    import json
+    import subprocess
+    import sys
+
+    from modules.scene.p2040 import ITU_P2040_ABCD
+
+    code = (
+        "import json, sionna.rt.radio_materials.itu as itu;"
+        "print('TABLE ' + json.dumps({k: [[list(r), list(v[r])] for r in v] "
+        "for k, v in itu.ITU_MATERIALS_PROPERTIES.items()}))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert out.returncode == 0, out.stderr[-800:]
+    table = json.loads(next(ln for ln in out.stdout.splitlines() if ln.startswith("TABLE "))[6:])
+    checked = 0
+    for itu_type, bands in table.items():
+        band = next((b for b in bands if b[0][0] <= 5.0 <= b[0][1]), None)
+        if band is None or itu_type not in ITU_P2040_ABCD:
+            continue
+        assert tuple(map(float, band[1])) == pytest.approx(ITU_P2040_ABCD[itu_type], rel=1e-6), itu_type
+        checked += 1
+    assert checked >= 7
+

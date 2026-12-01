@@ -96,3 +96,6 @@ INVALID scene accepted, space mask off, obstacle mask off, low-signal warning of
 conductivity exponent). 17 caught; the P.2040 constant was missed at first and caught after adding a
 first-principles permittivity test.
 
+**Mutation check (M04 r4 wall model):** 8 breaks (calibrated silently = half, bisection inverted, single face counted,
+default full, XML keeps nominal thickness, oblique errors dropped, metal calibrated, TE reflection sign). 8 caught.
+

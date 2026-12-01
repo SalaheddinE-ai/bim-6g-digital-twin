@@ -71,3 +71,15 @@ the element-level mapping.
     `radio.backend` (auto -> CUDA probe -> LLVM). Previously Sionna picked CUDA by itself, which fails
     with "Could not initialize OptiX" on the WSL2 machine.
 
+## Addendum r4 (2026-12-01) - wall model (decided after M05 validation)
+
+14. **Evidence** (Sionna RT 2.2.0, LLVM, 5 GHz, one wall, normal incidence; user's machine): a single surface matches
+    ITU-R P.2040 within 0.02 dB, but a closed solid with the full thickness loses exactly **2.0x** the dB (concrete
+    0.20 m: 49.40 vs 24.68 dB) because Sionna applies the slab model at both faces. Half thickness is +1.57 dB off.
+15. **Decision:** `wall_model: calibrated` (default). For each material, M04 writes the per-face thickness d_eff that
+    solves 2 L(d_eff) = L(d) at normal incidence and the scene frequency (`modules/scene/p2040.py`, bisection).
+    5 GHz: concrete 0.20 -> 0.094 m, plasterboard 0.10 -> 0.0417 m, wood 0.04 -> 0.0205 m, glass 0.02 -> 0.0140 m.
+    Opaque materials (metal) keep d/2. The manifest records nominal and per-face thickness, target and two-face loss,
+    and the residual error at 0/30/45/60 deg. `half` and `full` stay available (`full` reproduces pre-r4 results).
+16. **Rejected for now:** mid-surface geometry (exact, but needs a robust mid-plane extraction for arbitrary BIM
+    solids in M02/M04). Revisit if oblique accuracy matters (residual up to ~3 dB at 60 deg, see limitations).

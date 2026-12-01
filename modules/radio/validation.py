@@ -5,9 +5,10 @@
                    plane       - a single surface (open quad) with material thickness d
                    solid_full  - a closed box d thick, material thickness d   (what M02/M04 produce)
                    solid_half  - a closed box d thick, material thickness d/2
+                   solid_calibrated - a closed box d thick, M04 calibrated thickness (wall_model: calibrated)
                  compared with the analytic ITU-R P.2040 single-layer slab transmission loss.
-   Hypothesis under test (docs/limitations.md #30): a closed solid applies the slab model at both
-   faces, i.e. roughly doubles the wall loss in dB.
+   Result on the user's machine (r2): solid_full = 2.0 x plane for every material (double counting
+   confirmed); solid_calibrated must equal plane (M04 r4 fix).
 
 Geometry: TX at (-4, 0, 0); wall in the plane x = 0 (60 m x 60 m, so no ray goes around it);
 measurement plane 2 m x 2 m centred at (+4, 0, 0) facing the TX (orientation (0, pi/2, 0)).
@@ -24,21 +25,13 @@ from pathlib import Path
 
 import numpy as np
 
+from modules.scene.p2040 import ITU_P2040_ABCD, calibrated_thickness, permittivity, slab_loss_db  # noqa: F401
 from modules.scene.ply_io import write_ply
 from modules.scene.testing import box
 from modules.scene.xml_writer import check_sionna_names
 
 from .metrics import friis_path_gain, to_db
 
-# ITU-R P.2040-3 Table 3 (a, b, c, d): eta' = a f^b, sigma = c f^d (f in GHz) - same values as
-# Sionna RT's ITU_MATERIALS_PROPERTIES for the 1-100 GHz fits.
-ITU_P2040_ABCD: dict[str, tuple[float, float, float, float]] = {
-    "concrete": (5.24, 0.0, 0.0462, 0.7822),
-    "brick": (3.91, 0.0, 0.0238, 0.16),
-    "plasterboard": (2.73, 0.0, 0.0085, 0.9395),
-    "wood": (1.99, 0.0, 0.0047, 1.0718),
-    "glass": (6.31, 0.0, 0.0036, 1.3394),
-}
 DEFAULT_CASES: tuple[tuple[str, float], ...] = (
     ("concrete", 0.20),
     ("plasterboard", 0.10),
@@ -49,22 +42,12 @@ TX_POS = (-4.0, 0.0, 0.0)
 PLANE_CENTER = (4.0, 0.0, 0.0)
 
 
-def p2040_permittivity(itu_type: str, frequency_hz: float) -> complex:
-    """Complex relative permittivity eta' - j eta'' with eta'' = 17.98 sigma / f[GHz] (ITU-R P.2040)."""
-    a, b, c, d = ITU_P2040_ABCD[itu_type]
-    f_ghz = frequency_hz / 1e9
-    return a * f_ghz**b - 1j * 17.98 * (c * f_ghz**d) / f_ghz
+p2040_permittivity = permittivity  # backwards-compatible names (tests, scripts)
 
 
 def p2040_slab_loss_db(itu_type: str, thickness_m: float, frequency_hz: float) -> float:
-    """Single-layer slab transmission loss at normal incidence, ITU-R P.2040 eqs. (37)-(38)."""
-    eta = p2040_permittivity(itu_type, frequency_hz)
-    lam = 299_792_458.0 / frequency_hz
-    n = np.sqrt(eta + 0j)
-    r = (1 - n) / (1 + n)  # normal incidence: TE = TM
-    q = 2 * np.pi * thickness_m / lam * n
-    t = (1 - r**2) * np.exp(-1j * q) / (1 - r**2 * np.exp(-2j * q))
-    return float(-20 * np.log10(abs(t)))
+    """Single-layer slab loss at normal incidence (ITU-R P.2040 eqs. 37-38)."""
+    return slab_loss_db(itu_type, thickness_m, frequency_hz)
 
 
 def _quad(x: float, half: float = 30.0):
@@ -72,8 +55,9 @@ def _quad(x: float, half: float = 30.0):
     return v, np.array([[0, 1, 2], [0, 2, 3]])
 
 
-def _write_scene(d: Path, variant: str, itu_type: str, thickness: float) -> Path:
-    """variant: free | plane | solid_full | solid_half. Returns scene.xml path ('$'-free names)."""
+def _write_scene(d: Path, variant: str, itu_type: str, thickness: float,
+                 frequency_hz: float = 5.0e9) -> Path:
+    """variant: free | plane | solid_full | solid_half | solid_calibrated. Returns scene.xml ('$'-free)."""
     d.mkdir(parents=True, exist_ok=True)
     shapes, mat_t = [], thickness
     # far plate behind the TX keeps the scene non-empty; no enabled interaction reaches the cells
@@ -82,11 +66,13 @@ def _write_scene(d: Path, variant: str, itu_type: str, thickness: float) -> Path
     if variant == "plane":
         write_ply(d / "wall.ply", *_quad(0.0))
         shapes.append("wall")
-    elif variant in ("solid_full", "solid_half"):
+    elif variant in ("solid_full", "solid_half", "solid_calibrated"):
         write_ply(d / "wall.ply", *box((-thickness / 2, -30.0, -30.0), (thickness / 2, 30.0, 30.0)))
         shapes.append("wall")
         if variant == "solid_half":
             mat_t = thickness / 2
+        elif variant == "solid_calibrated":  # what M04 writes with wall_model: calibrated
+            mat_t = calibrated_thickness(itu_type, thickness, frequency_hz)[0]
     # Distinct names: Sionna objects and materials share one name space ("wall" vs "mat-wall" clashed)
     mid = f"mat-slab_{itu_type}"
     xml = [
@@ -180,9 +166,9 @@ def run_validation(
             "thickness_m": thickness,
             "p2040_slab_loss_db": round(p2040_slab_loss_db(itu_type, thickness, frequency_hz), 3),
         }
-        for v in ("plane", "solid_full", "solid_half"):
+        for v in ("plane", "solid_full", "solid_half", "solid_calibrated"):
             pg, _ = _radio_map(
-                _write_scene(tmp / f"{itu_type}_{v}", v, itu_type, thickness),
+                _write_scene(tmp / f"{itu_type}_{v}", v, itu_type, thickness, frequency_hz),
                 frequency_hz,
                 samples,
                 seed,
@@ -215,22 +201,25 @@ def render_validation_md(r: dict) -> str:
         "## Free space vs Friis",
         "",
         f"- cells with signal {fs['cells_with_signal']}/{fs['cells']} at ~{fs['mean_distance_m']:.2f} m",
-        f"- deviation median {fs['friis_deviation_db_median']} dB, max |dev| {fs['friis_deviation_db_max_abs']} dB",
+        f"- deviation median {fs['friis_deviation_db_median']} dB, "
+        f"max |dev| {fs['friis_deviation_db_max_abs']} dB",
         "",
         "## One wall, normal incidence: loss (dB)",
         "",
-        "| material | d (m) | ITU-R P.2040 slab | plane | solid, full thickness | solid, half thickness "
+        "| material | d (m) | ITU-R P.2040 slab | plane | solid, full | solid, half | solid, calibrated "
         "| solid_full / plane |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for w in r["walls"]:
         L.append(
             f"| {w['itu_type']} | {w['thickness_m']} | {w['p2040_slab_loss_db']} | {w['plane_loss_db']} | "
-            f"{w['solid_full_loss_db']} | {w['solid_half_loss_db']} | {w.get('solid_full_over_plane')} |"
+            f"{w['solid_full_loss_db']} | {w['solid_half_loss_db']} | {w.get('solid_calibrated_loss_db')} | "
+            f"{w.get('solid_full_over_plane')} |"
         )
     L += [
         "",
-        "Reading: `plane` should match ITU-R P.2040; `solid_full` is what M02/M04 meshes give today.",
+        "Reading: `plane` and `solid, calibrated` (M04 wall_model: calibrated) should both match "
+        "ITU-R P.2040; `solid, full` is the uncorrected double counting.",
         "",
     ]
     return "\n".join(L)

@@ -1,10 +1,10 @@
-# Variant of configs/scene.yaml with AP_001 in Lobby 102 (324 m2) instead of Electrical 125 (5.7 m2).
+# Variant: AP_001 in Electrical 125 (5.7 m2), the pre-M05-r3 default. Kept for comparison.
 # M04 - Radio scene configuration (example values, NOT project requirements).
 # Coordinates are in the M02 geometry frame: metres, +Z up.
 # Check the building bbox printed by scripts/build_scene.py and adjust the
 # transmitter position / receiver grid to the storey you want to study.
 
-scenario_id: baseline_ap_lobby
+scenario_id: baseline_ap_electrical
 
 simulation:
   frequency_hz: 5.0e9
@@ -14,7 +14,7 @@ rx_array: {num_rows: 1, num_cols: 1, vertical_spacing: 0.5, horizontal_spacing: 
 
 transmitters:
   - id: AP_001
-    position: [11.68, 25.85, 2.5] # Lobby 102 (M03 representative point), checked: M04 VALID, not inside any element
+    position: [22.7, 46.0, 2.5]   # same AP as the M03 README example
     power_dbm: 20
     orientation: [0.0, 0.0, 0.0]
 
@@ -30,8 +30,8 @@ receiver_grid:
 
 # Recorded in the manifest and consumed by M05 (RadioMapSolver arguments)
 ray_tracing:
-  max_depth: 5
-  samples_per_tx: 1000000
+  max_depth: 8
+  samples_per_tx: 10000000
   los: true
   specular_reflection: true
   diffuse_reflection: false
@@ -46,3 +46,5 @@ geometry:
   z_range_m: null      # e.g. [-0.5, 4.0] to keep only the ground storey (faster simulation)
 
 radio_materials_file: configs/radio_materials.yaml
+
+wall_model: calibrated
