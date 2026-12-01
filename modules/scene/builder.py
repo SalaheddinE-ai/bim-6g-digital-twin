@@ -179,6 +179,12 @@ class SceneBuilder:
         ceiling = storey_ceiling(storeys, floor_z) if floor_src.startswith("storey") else None
 
         # Transmitters
+        taken = {object_name_for(g) for g in meshes} | {mat.material_id(e).removeprefix("mat-")
+                                                       for e in entries.values()}
+        for tx in config.transmitters:
+            if tx.id in taken:  # Sionna: devices, objects and materials share one name space
+                issues.append(Issue(severity="ERROR", code="TX_NAME_COLLISION",
+                                    message=f"transmitter id {tx.id!r} equals a scene object/material name"))
         for tx in config.transmitters:
             p = np.asarray(tx.position)
             for gid, (el, lo, hi, mesh) in meshes.items():

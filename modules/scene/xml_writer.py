@@ -77,12 +77,36 @@ def render_scene_xml(objects: list[SceneObjectRecord], materials: list[RadioMate
     if "$" in xml:  # Mitsuba would try to substitute it as a $parameter and fail to load
         bad = next(ln for ln in xml.splitlines() if "$" in ln)
         raise ValueError(f"'$' in generated scene XML (Mitsuba parameter syntax): {bad.strip()}")
+    check_sionna_names(xml)
     return xml
 
 
 def _comment_safe(s: str) -> str:
     # '--' is illegal inside XML comments; '$' is Mitsuba parameter syntax
     return s.replace("--", "- -").replace("$", "-S")
+
+
+def sionna_item_names(xml: str) -> list[str]:
+    """Names Sionna RT gives the items of a scene XML: shape ids without "mesh-", bsdf ids without "mat-".
+
+    Sionna keeps objects, radio materials and radio devices (transmitters/receivers) in ONE name
+    space and raises "Name 'x' is already used by another item of the scene" on a clash
+    (found on the user's machine: shape "mesh-wall" vs material "mat-wall").
+    """
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring(xml)
+    names = [b.get("id", "").removeprefix("mat-") for b in root.iter("bsdf")]
+    names += [s.get("id", "").removeprefix("mesh-") for s in root.iter("shape")]
+    return names
+
+
+def check_sionna_names(xml: str, extra: tuple[str, ...] | list[str] = ()) -> None:
+    """Raise ValueError if two scene items (or an extra name, e.g. a transmitter id) share a Sionna name."""
+    names = sionna_item_names(xml) + list(extra)
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise ValueError(f"Sionna name clash (objects/materials/devices share one name space): {dup}")
 
 
 def write_scene_xml(path: Path, objects: list[SceneObjectRecord], materials: list[RadioMaterialRecord]) -> None:

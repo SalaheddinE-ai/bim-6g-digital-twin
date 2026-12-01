@@ -41,7 +41,7 @@ before anything runs. Solver and result problems (Sionna error, wrong shape, NaN
 a `FAILED` record with the error, saved like a successful one.
 
 ## Tests
-- `tests/unit/test_radio_simulation.py` (19): metrics, settings, masks on the synthetic building, persistence and
+- `tests/unit/test_radio_simulation.py` (20): metrics, settings, masks on the synthetic building, persistence and
   reload, reproduction logic, FAILED records, bad solver output, input validation, P.2040 physics (thin slab,
   monotonicity, lossless half-wave resonance, permittivity from first principles), unusable Sionna = BLOCKED (no record). Orchestration tests replace the
   solver with a TEST-ONLY analytic stand-in (labelled in the record); they never count as radio-engine evidence.
@@ -59,3 +59,15 @@ a `FAILED` record with the error, saved like a successful one.
 | Failures detected and recorded | unit + integration | unit PASS (sandbox) |
 | Wall model quantified | `validate_radio_model.py` | pending |
 | GPU backend | `setup_optix_wsl.sh`, `check_gpu.py`, `compare_backends.py`, `test_sionna_probe.py::cuda` | pending |
+
+## Revision r2 (2026-12-01) - first run on the user's machine
+- 379 passed, 1 failed: `test_physics_validation_free_space_and_single_wall` - Sionna `ValueError: Name 'wall' is
+  already used by another item of the scene`. Sionna keeps objects, radio materials and radio devices in ONE name
+  space (shape `mesh-wall` and material `mat-wall` both become `wall`). Fixed in the validation scenes; a generic guard
+  `check_sionna_names()` now runs on every scene XML M04 writes, and M04 rejects a transmitter id equal to an object
+  or material name (`TX_NAME_COLLISION`). Regression tests in both modules.
+- First real-building simulation (AP_001 in Electrical 125, 5.7 m2; 1e6 samples, depth 5, LLVM, solver 0.22 s):
+  COMPLETED, 6480 indoor cells, **692 reached (10.7%)**, median best Prx -71.6 dBm. Too few cells reached to interpret
+  coverage (`LOW_INDOOR_SIGNAL_FRACTION`). `scripts/sweep_simulation.py` separates sampling/depth limits;
+  `configs/scene_ap_lobby.yaml` places the AP in Lobby 102 (checked VALID by M04, located by M03).
+

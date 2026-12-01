@@ -83,6 +83,7 @@ python scripts/run_simulation.py                       # latest scene, configs/s
 python scripts/run_simulation.py --samples 5000000 --max-depth 6
 python scripts/run_simulation.py --reproduce <simulation_id>
 python scripts/validate_radio_model.py                 # Friis + single-wall checks vs ITU-R P.2040
+python scripts/sweep_simulation.py                     # reached cells vs samples / max_depth
 # -> storage/simulations/<building_id>/<simulation_id>/{simulation.json, radiomap.npz, report.md, radiomap.png}
 pytest tests/unit/test_radio_simulation.py tests/integration/test_radio_simulation.py -v -rs
 ```

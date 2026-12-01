@@ -1,0 +1,48 @@
+# Variant of configs/scene.yaml with AP_001 in Lobby 102 (324 m2) instead of Electrical 125 (5.7 m2).
+# M04 - Radio scene configuration (example values, NOT project requirements).
+# Coordinates are in the M02 geometry frame: metres, +Z up.
+# Check the building bbox printed by scripts/build_scene.py and adjust the
+# transmitter position / receiver grid to the storey you want to study.
+
+scenario_id: baseline_ap_lobby
+
+simulation:
+  frequency_hz: 5.0e9
+
+tx_array: {num_rows: 1, num_cols: 1, vertical_spacing: 0.5, horizontal_spacing: 0.5, pattern: iso, polarization: V}
+rx_array: {num_rows: 1, num_cols: 1, vertical_spacing: 0.5, horizontal_spacing: 0.5, pattern: iso, polarization: V}
+
+transmitters:
+  - id: AP_001
+    position: [11.68, 25.85, 2.5] # Lobby 102 (M03 representative point), checked: M04 VALID, not inside any element
+    power_dbm: 20
+    orientation: [0.0, 0.0, 0.0]
+
+receiver_grid:
+  resolution_m: 0.5
+  height_m: 1.2        # above the floor
+  floor_z_m: null      # explicit floor elevation (m); null = auto (see `storey`)
+  storey: null         # storey name/GlobalId, e.g. "02 - Floor"; null = storey of the first transmitter
+                       # (from storage/bim/<id>/building.json); last resort = lowest geometry point (WARNING)
+  bounds_xy: null      # [xmin, ymin, xmax, ymax]; null = footprint of selected geometry
+  margin_m: 0.0
+  max_cells: 250000
+
+# Recorded in the manifest and consumed by M05 (RadioMapSolver arguments)
+ray_tracing:
+  max_depth: 5
+  samples_per_tx: 1000000
+  los: true
+  specular_reflection: true
+  diffuse_reflection: false
+  refraction: true
+  diffraction: false
+  seed: 42
+
+geometry:
+  include_ifc_types: [IfcWall, IfcWallStandardCase, IfcSlab, IfcDoor, IfcWindow, IfcColumn,
+                      IfcCurtainWall, IfcPlate, IfcMember, IfcRoof, IfcCovering]
+  exclude_global_ids: []
+  z_range_m: null      # e.g. [-0.5, 4.0] to keep only the ground storey (faster simulation)
+
+radio_materials_file: configs/radio_materials.yaml

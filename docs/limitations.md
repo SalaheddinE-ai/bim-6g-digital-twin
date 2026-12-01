@@ -94,4 +94,6 @@
 40. Diffraction is off by default (scene config); enabling it changes results and must be part of the validation.
 41. GPU on WSL2 relies on an unofficial NVIDIA path (OptiX libraries from a Linux driver package); results must match
     LLVM statistically (`compare_backends.py`); WSL2 timings are not benchmarks.
+42. Sionna RT shares one name space between objects, radio materials and devices; M04 guards scene XML and
+    transmitter ids, but any hand-written scene must respect it too (validation scenes do).
 

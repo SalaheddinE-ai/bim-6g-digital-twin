@@ -26,6 +26,7 @@ import numpy as np
 
 from modules.scene.ply_io import write_ply
 from modules.scene.testing import box
+from modules.scene.xml_writer import check_sionna_names
 
 from .metrics import friis_path_gain, to_db
 
@@ -86,18 +87,22 @@ def _write_scene(d: Path, variant: str, itu_type: str, thickness: float) -> Path
         shapes.append("wall")
         if variant == "solid_half":
             mat_t = thickness / 2
+    # Distinct names: Sionna objects and materials share one name space ("wall" vs "mat-wall" clashed)
+    mid = f"mat-slab_{itu_type}"
     xml = [
         '<scene version="2.1.0">',
-        f'  <bsdf type="itu-radio-material" id="mat-wall"><string name="type" value="{itu_type}"/>'
+        f'  <bsdf type="itu-radio-material" id="{mid}"><string name="type" value="{itu_type}"/>'
         f'<float name="thickness" value="{mat_t:.6g}"/></bsdf>',
     ]
     for s in shapes:
         xml.append(
-            f'  <shape type="ply" id="mesh-{s}"><string name="filename" value="{s}.ply"/>'
-            f'<boolean name="face_normals" value="true"/><ref id="mat-wall" name="bsdf"/></shape>'
+            f'  <shape type="ply" id="mesh-obj_{s}"><string name="filename" value="{s}.ply"/>'
+            f'<boolean name="face_normals" value="true"/><ref id="{mid}" name="bsdf"/></shape>'
         )
     xml.append("</scene>")
-    (d / "scene.xml").write_text("\n".join(xml) + "\n", encoding="utf-8")
+    text = "\n".join(xml) + "\n"
+    check_sionna_names(text, extra=("tx",))  # "tx" = the transmitter added in _radio_map
+    (d / "scene.xml").write_text(text, encoding="utf-8")
     return d / "scene.xml"
 
 

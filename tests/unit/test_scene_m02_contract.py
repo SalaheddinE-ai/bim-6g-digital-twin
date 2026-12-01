@@ -237,3 +237,29 @@ def test_sionna_available_does_not_import_sionna_rt():
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "False"
+
+
+# ----------------------------------------------------------------- Sionna name space (r4)
+def test_transmitter_id_must_not_clash_with_scene_names(storage):
+    """Sionna keeps objects, materials and transmitters in one name space."""
+    from modules.scene.xml_writer import object_name_for
+
+    gid = "2WALLS00000000000000a1"
+    for bad in (object_name_for(gid), "itu_concrete_200mm"):
+        res = _build(storage, _cfg(transmitters=[{"id": bad, "position": [2.0, 3.0, 2.5]}]))
+        assert not res.ok and "TX_NAME_COLLISION" in _codes(res, "ERROR"), bad
+    assert _build(storage).ok
+
+
+def test_xml_writer_refuses_name_clash():
+    from modules.scene.schemas import RadioMaterialRecord, SceneObjectRecord
+    from modules.scene.xml_writer import render_scene_xml
+
+    mat = RadioMaterialRecord(material_id="mat-itu_concrete_200mm", itu_type="concrete", thickness_m=0.2,
+                              status="assumption", source="t", resolved_from=["default"], n_objects=1)
+    obj = SceneObjectRecord(object_name="itu_concrete_200mm", shape_id="mesh-itu_concrete_200mm",
+                            global_id="x", ifc_type="IfcWall", name=None, material_class=None,
+                            radio_material_id=mat.material_id, ply_relpath="meshes/x.ply",
+                            n_vertices=8, n_triangles=12, bbox_min=(0, 0, 0), bbox_max=(1, 1, 1))
+    with pytest.raises(ValueError, match="name clash"):
+        render_scene_xml([obj], [mat])

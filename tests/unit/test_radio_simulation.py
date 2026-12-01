@@ -344,3 +344,19 @@ def test_unavailable_sionna_is_blocked_not_failed(scene):
         SimulationEngine(storage, solver=no_engine).run(BID)
     assert not list((storage / "simulations").glob("*/*/simulation.json"))
 
+
+
+# ----------------------------------------------------------------- Sionna name space (r2)
+def test_validation_scenes_have_unique_sionna_names(tmp_path):
+    """Regression (user's machine): shape "mesh-wall" and material "mat-wall" both became "wall"."""
+    from modules.radio.validation import _write_scene
+    from modules.scene.xml_writer import check_sionna_names, sionna_item_names
+
+    for v in ("free", "plane", "solid_full", "solid_half"):
+        xml = _write_scene(tmp_path / v, v, "concrete", 0.2).read_text()
+        names = sionna_item_names(xml)
+        assert len(names) == len(set(names)) and "tx" not in names
+    old = ('<scene version="2.1.0"><bsdf type="itu-radio-material" id="mat-wall"/>'
+           '<shape type="ply" id="mesh-wall"/></scene>')
+    with pytest.raises(ValueError, match="name clash"):
+        check_sionna_names(old)
