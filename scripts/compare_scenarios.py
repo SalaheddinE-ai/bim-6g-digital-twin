@@ -29,7 +29,11 @@ sys.path.insert(0, str(ROOT))
 from modules.radio import storage as rst  # noqa: E402
 from modules.radio.engine import SimulationEngine, SimulationError  # noqa: E402
 from modules.radio.schemas import SimulationSettings  # noqa: E402
-from modules.scenarios.compare import ScenarioComparisonError, compare_simulations  # noqa: E402
+from modules.scenarios.compare import (  # noqa: E402
+    ScenarioComparisonError,
+    compare_simulations,
+    space_label,
+)
 from modules.scenarios.manager import ScenarioError, ScenarioManager  # noqa: E402
 from modules.scene.builder import load_config  # noqa: E402
 from modules.scene.sionna_loader import SionnaUnavailable  # noqa: E402
@@ -45,6 +49,8 @@ def _settings(a) -> SimulationSettings:
     if a.max_depth is not None:
         rt["max_depth"] = a.max_depth
     data["ray_tracing"] = rt
+    if a.seed is not None:
+        rt["seed"] = a.seed
     if a.repeats:
         data["repeats"] = a.repeats
     return SimulationSettings.model_validate(data)
@@ -64,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--samples", type=int)
     ap.add_argument("--max-depth", type=int)
     ap.add_argument("--repeats", type=int)
+    ap.add_argument(
+        "--seed", type=int, help="first seed (repeats use seed, seed+1, ...); same for both runs"
+    )
     ap.add_argument(
         "--before-sim", help="reuse this simulation for BEFORE (checked for compatibility)"
     )
@@ -178,14 +187,17 @@ def main(argv: list[str] | None = None) -> int:
         f"delta dB    : median {f(d.median)}  mean {f(d.mean)}  p5 {f(d.p5)}  p95 {f(d.p95)}  "
         f"min {f(d.min)}  max {f(d.max)}"
     )
+    k = rec.significance_factor
     sig = (
-        f"; |delta| > 2 SE in {rec.cells_significant} cells (SE median {rec.combined_se_db_median} dB)"
+        f"; |delta| > {k} SE in {rec.cells_significant} cells (SE median {rec.combined_se_db_median} dB, "
+        f"Student t df {rec.significance_df})"
         if rec.uncertainty_available
         else ""
     )
     print(
-        f"changed     : improved {rec.cells_improved}, degraded {rec.cells_degraded} "
-        f"(> max({rec.min_change_db} dB, 2 SE)){sig}"
+        f"changed     : improved {rec.cells_improved} ({rec.cells_improved_still_uncovered} still below "
+        f"every coverage threshold), degraded {rec.cells_degraded} (> max({rec.min_change_db} dB, "
+        f"{k or 1} SE)){sig}"
     )
     if rec.changed_region_bbox:
         print(f"where       : bbox {rec.changed_region_bbox} (mesh frame)")
@@ -197,12 +209,24 @@ def main(argv: list[str] | None = None) -> int:
             for k in rec.coverage_before
         )
     )
-    for s in rec.per_space[:8]:
+
+    def line(s):
         sg = "" if s.significant_fraction is None else f", {s.significant_fraction:.0%} significant"
-        print(
-            f"  space {str(s.name or s.global_id)[:28]:28s} {s.cells:5d} cells  median {f(s.median_db)} dB "
-            f"(p10 {f(s.p10_db)}, p90 {f(s.p90_db)}{sg})"
+        return (
+            f"  {space_label(s)[:30]:30s} {s.cells:5d} cells  median {f(s.median_db)} dB "
+            f"(p10 {f(s.p10_db)}, p90 {f(s.p90_db)}{sg}; +{s.cells_improved}/-{s.cells_degraded})"
         )
+
+    print("largest median change:")
+    for s in rec.per_space[:8]:
+        print(line(s))
+    gains = sorted((s for s in rec.per_space if s.cells_improved), key=lambda s: -s.cells_improved)[
+        :5
+    ]
+    if gains:
+        print("most improved cells:")
+        for s in gains:
+            print(line(s))
     for n in rec.notes:
         print(f"  NOTE {n}")
     print(f"output      : {out}")

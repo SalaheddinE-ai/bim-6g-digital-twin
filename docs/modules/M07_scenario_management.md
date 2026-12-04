@@ -72,10 +72,12 @@ lowest slab above the footprint below the next storey, else the next storey elev
 Refused unless both simulations share: building, COMPLETED status, backend variant, frequency, transmitters, antenna
 arrays, effective ray tracing, seeds, receiver grid, radio-material parameters and coverage thresholds.
 Region = indoor and non-obstacle in BOTH scenes. Delta = after - before best received power (dB). Uncertainty =
-`sqrt(SE_before^2 + SE_after^2)` from the M05 repeats (conservative: same seeds make the errors correlated).
-Reported: delta statistics, cells lost/gained, cells improved/degraded beyond `max(min_change_db, 2 SE)`, cells
-with |delta| > 2 SE, coverage before/after per threshold, per-space median change (M02 space volumes, M01 names),
-bounding box of the changed region, the scenario changes. Label: SIMULATED difference (TEST-ONLY when a stand-in
+`sqrt(SE_before^2 + SE_after^2)` from the M05 repeats; significance factor k = Student t (95 %, two-sided,
+df = n_before + n_after - 2), e.g. 2.31 for 5 + 5 repeats (r2: was a fixed 2.0).
+Reported: delta statistics, cells lost/gained, cells improved/degraded beyond `max(min_change_db, k SE)`, improved
+cells still below every coverage threshold, cells with |delta| > k SE, coverage before/after per threshold,
+per-space median change and improved/degraded counts (M02 space volumes, M01 name + long name), bounding box of
+the changed region, the scenario changes. `compare_scenarios.py --seed` repeats a comparison with independent seeds. Label: SIMULATED difference (TEST-ONLY when a stand-in
 solver was used).
 
 ## M04 change

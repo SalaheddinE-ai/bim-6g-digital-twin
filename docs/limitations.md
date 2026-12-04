@@ -127,7 +127,9 @@
 54. Scenarios change M02 geometry only: M01 building.json and the M03 spatial graph are not regenerated; space
     adjacency through an opened door or a removed wall is therefore not updated in M03.
 55. Each scenario stores a full geometry copy (~4 MB for the sample building); no deduplication.
-56. Before/after uncertainty assumes independent Monte-Carlo errors although both runs use the same seeds
-    (conservative); a difference below 2 SE is reported as not significant, not as "no effect".
+56. Before/after uncertainty combines the two runs' standard errors as if independent, although both use the same
+    seeds. Weak cells (about -90 dBm and below) are reached by few ray paths: their errors are heavy-tailed and a
+    few repeats underestimate them, so isolated large changes there must be confirmed with independent seeds
+    (`--seed`) before being interpreted. A difference below k SE is "not significant", not "no effect".
 57. If the M02 export is rebuilt, existing scenario trees stay bound to the old snapshot; a new tree requires archiving
     `storage/scenarios/<building_id>`.

@@ -98,6 +98,11 @@ def test_door_open_improves_only_behind_the_door(world):
     assert rec.cells_significant == rec.cells_improved
     sp = {s.name: s for s in rec.per_space}
     assert sp["Room B"].significant_fraction > 0 and sp["Room A"].significant_fraction == 0
+    assert sp["Room B"].cells_improved == rec.cells_improved and sp["Room A"].cells_improved == 0
+    assert (
+        rec.significance_factor == pytest.approx(2.776, abs=1e-3) and rec.significance_df == 4
+    )  # 3+3 repeats
+    assert rec.cells_improved_still_uncovered == 0  # everything above -82 dBm in this small fixture
     assert rec.changed_region_bbox[0] >= 4.9  # changed region lies east of the partition
 
 
@@ -198,3 +203,23 @@ def test_simulations_are_associated_with_scenarios(world):
     assert sims["base"].simulation_id in {
         s["simulation_id"] for s in m.simulations(BID, "baseline")
     }
+
+
+def test_significance_factor_is_student_t():
+    from modules.scenarios.compare import significance_factor
+
+    assert significance_factor(5, 5) == (pytest.approx(2.306, abs=1e-3), 8)
+    assert significance_factor(3, 3)[0] == pytest.approx(2.776, abs=1e-3)
+    assert significance_factor(50, 50)[0] == pytest.approx(1.984, abs=1e-3)
+    assert significance_factor(1, 1)[1] == 1
+
+
+def test_improvements_below_every_threshold_are_counted(world):
+    storage, m, sims, _, _ = world
+    eng = SimulationEngine(storage, solver=wall_counting_solver)
+    st = SimulationSettings(repeats=3, coverage_thresholds_dbm=(-5.0,))  # nothing reaches -5 dBm
+    a = eng.run(BID, sims["base"].scene_id, st).record
+    b = eng.run(BID, sims["open"].scene_id, st).record
+    rec, _, _ = compare_simulations(storage, a.simulation_id, b.simulation_id, save=False)
+    assert rec.cells_improved > 0 and rec.cells_improved_still_uncovered == rec.cells_improved
+    assert rec.coverage_change_points == {"-5": 0.0}

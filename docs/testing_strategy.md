@@ -134,3 +134,5 @@ hosted rules, partition box orientation, slab underside, outside-building check,
 immutability, file-hash check, baseline source check, ERROR not blocking, grid pinning, grid centre ignored, region
 ignoring the after obstacles, seeds / backend / material gates, delta sign, SE combination, GlobalId '$'). 23 caught
 (after two test fixes: immutability asserted as ScenarioError, extra-file tamper; partition placed on cell centres).
+r2: 4 more (fixed 2.0 instead of Student t, wrong df, improved-but-uncovered = all improved, per-space counts not
+masked). 27/27 caught.

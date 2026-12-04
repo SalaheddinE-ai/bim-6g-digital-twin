@@ -35,7 +35,22 @@ from .manager import same_grid
 
 DATA_KIND = "SIMULATED difference (Sionna RT, assumed materials) - not a measurement"
 TEST_KIND = "TEST-ONLY difference (stand-in solver) - not a radio simulation"
-SIGNIFICANCE_Z = 2.0
+SIGNIFICANCE_LEVEL = 0.95  # two-sided
+
+
+def significance_factor(n_a: int, n_b: int) -> tuple[float, int]:
+    """Student-t factor for a difference of two means of n_a and n_b repeats (df = n_a + n_b - 2).
+
+    With 5 + 5 repeats this is 2.31 instead of the normal 1.96/2.0: few repeats estimate the SE poorly."""
+    df = max(1, int(n_a) + int(n_b) - 2)
+    try:
+        from scipy.stats import t
+
+        return float(t.ppf(0.5 + SIGNIFICANCE_LEVEL / 2, df)), df
+    except ImportError:  # scipy comes with sionna-rt; fallback keeps the module importable
+        return {1: 12.71, 2: 4.30, 3: 3.18, 4: 2.78, 5: 2.57, 6: 2.45, 7: 2.36, 8: 2.31}.get(
+            df, 2.0
+        ), df
 
 
 class ScenarioComparisonError(ValueError):
@@ -72,6 +87,9 @@ class DeltaStats(_M):
 class SpaceDelta(_M):
     global_id: str
     name: str | None
+    long_name: str | None = None
+    cells_improved: int = 0
+    cells_degraded: int = 0
     cells: int
     median_db: float | None
     p10_db: float | None
@@ -94,11 +112,15 @@ class ComparisonRecord(_M):
     cells_signal_gained: int
     delta_db: DeltaStats  # after - before, best received power, region cells with signal in both
     min_change_db: float
-    cells_improved: int  # delta > max(min_change, 2 SE)
+    cells_improved: int  # delta > max(min_change, k SE)
     cells_degraded: int
     uncertainty_available: bool
     combined_se_db_median: float | None
-    cells_significant: int | None  # |delta| > 2 SE_combined
+    cells_significant: int | None  # |delta| > k SE_combined (k = significance_factor)
+    significance_factor: float | None = None
+    significance_df: int | None = None
+    # improved cells whose AFTER value is still below the lowest coverage threshold (coverage unchanged)
+    cells_improved_still_uncovered: int = 0
     coverage_before: dict[str, float]
     coverage_after: dict[str, float]
     coverage_change_points: dict[str, float]
@@ -196,6 +218,23 @@ def _best(arrays) -> tuple[np.ndarray, np.ndarray | None]:
     return best, bsem
 
 
+def _long_names(storage_root: Path, building_id: str) -> dict[str, str]:
+    p = storage_root / "bim" / building_id / "building.json"
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {
+        e["global_id"]: e["long_name"]
+        for e in doc.get("elements", [])
+        if isinstance(e, dict) and e.get("global_id") and isinstance(e.get("long_name"), str)
+    }
+
+
+def space_label(s: SpaceDelta) -> str:
+    return " ".join(x for x in (s.name, s.long_name) if x) or s.global_id
+
+
 def _spaces(storage_root: Path, rec) -> list[tuple[str, np.ndarray]]:
     """(GlobalId, cell mask) for every M02 space volume crossing the receiver plane."""
     from modules.spatial.geom import points_in_mesh
@@ -274,13 +313,12 @@ def compare_simulations(
     if unc:
         se[both] = np.sqrt(se_a[both] ** 2 + se_b[both] ** 2)
     se_ok = both & np.isfinite(se)
-    thr = np.where(
-        se_ok, np.maximum(min_change_db, SIGNIFICANCE_Z * np.nan_to_num(se)), min_change_db
-    )
+    k_sig, df_sig = significance_factor(len(ra.seeds), len(rb.seeds))
+    thr = np.where(se_ok, np.maximum(min_change_db, k_sig * np.nan_to_num(se)), min_change_db)
     improved = both & (delta > thr)
     degraded = both & (delta < -thr)
     significant = (
-        se_ok & (np.abs(np.nan_to_num(delta)) > SIGNIFICANCE_Z * np.nan_to_num(se)) if unc else None
+        se_ok & (np.abs(np.nan_to_num(delta)) > k_sig * np.nan_to_num(se)) if unc else None
     )
 
     th = list(ra.settings.coverage_thresholds_dbm)
@@ -304,6 +342,9 @@ def compare_simulations(
     cov_d = {k: round(100 * (cov_b[k] - cov_a[k]), 3) for k in cov_a}
 
     names = load_element_names(storage_root, ra.building_id)
+    long_names = _long_names(storage_root, ra.building_id)
+    lowest = min(th) if th else -np.inf
+    still_uncovered = improved & (best_b < lowest)
     per_space = []
     for gid, mask in _spaces(storage_root, rb):
         cells = mask & both
@@ -314,7 +355,10 @@ def compare_simulations(
             SpaceDelta(
                 global_id=gid,
                 name=names.get(gid),
+                long_name=long_names.get(gid),
                 cells=int(cells.sum()),
+                cells_improved=int(np.sum(improved & mask)),
+                cells_degraded=int(np.sum(degraded & mask)),
                 median_db=round(float(np.median(d)), 4),
                 p10_db=round(float(np.percentile(d, 10)), 4),
                 p90_db=round(float(np.percentile(d, 90)), 4),
@@ -364,6 +408,9 @@ def compare_simulations(
             round(float(np.median(se[se_ok])), 4) if unc and se_ok.any() else None
         ),
         cells_significant=(int(significant.sum()) if significant is not None else None),
+        significance_factor=round(k_sig, 4) if unc else None,
+        significance_df=df_sig if unc else None,
+        cells_improved_still_uncovered=int(still_uncovered.sum()),
         coverage_before=cov_a,
         coverage_after=cov_b,
         coverage_change_points=cov_d,
@@ -425,13 +472,15 @@ def render_report(r: ComparisonRecord) -> str:
         f"in both, {r.cells_signal_lost} lost, {r.cells_signal_gained} gained",
         f"- Delta dB: median {f(d.median)}, mean {f(d.mean)}, p5 {f(d.p5)}, p95 {f(d.p95)}, min {f(d.min)}, "
         f"max {f(d.max)}",
-        f"- Cells improved / degraded by more than max({r.min_change_db} dB, 2 SE): {r.cells_improved} / "
-        f"{r.cells_degraded}",
+        f"- Cells improved / degraded by more than max({r.min_change_db} dB, k SE): {r.cells_improved} / "
+        f"{r.cells_degraded}; improved but still below the lowest coverage threshold: "
+        f"{r.cells_improved_still_uncovered}",
     ]
     if r.uncertainty_available:
         lines.append(
-            f"- Combined Monte-Carlo SE median {r.combined_se_db_median} dB; cells with |delta| > 2 SE: "
-            f"{r.cells_significant} (conservative: same seeds -> correlated errors)"
+            f"- Combined Monte-Carlo SE median {r.combined_se_db_median} dB; cells with |delta| > k SE "
+            f"(k = {r.significance_factor}, Student t, df {r.significance_df}, 95 %): {r.cells_significant}. "
+            "Weak cells reached by few ray paths have heavy-tailed errors that a few repeats underestimate."
         )
     if r.changed_region_bbox:
         lines.append(f"- Changed region (bbox, mesh frame): {r.changed_region_bbox}")
@@ -458,9 +507,25 @@ def render_report(r: ComparisonRecord) -> str:
         for s in r.per_space[:15]:
             sig = "n/a" if s.significant_fraction is None else f"{s.significant_fraction:.0%}"
             lines.append(
-                f"| {s.name or s.global_id} | {s.cells} | {f(s.median_db)} | {f(s.p10_db)} | "
+                f"| {space_label(s)} | {s.cells} | {f(s.median_db)} | {f(s.p10_db)} | "
                 f"{f(s.p90_db)} | {sig} |"
             )
+        gains = sorted(
+            (s for s in r.per_space if s.cells_improved), key=lambda s: -s.cells_improved
+        )
+        if gains:
+            lines += [
+                "",
+                "## Spaces with the most improved cells",
+                "",
+                "| space | cells | improved | degraded | median dB |",
+                "|---|---:|---:|---:|---:|",
+            ]
+            for s in gains[:10]:
+                lines.append(
+                    f"| {space_label(s)} | {s.cells} | {s.cells_improved} | {s.cells_degraded} | "
+                    f"{f(s.median_db)} |"
+                )
     if r.scenario_changes:
         lines += [
             "",
