@@ -15,7 +15,7 @@ PostgreSQL later) + filesystem storage.
 | M04 | Radio scene builder (IFC meshes -> Mitsuba scene) | PASS (user machine, r4) |
 | M05 | Radio simulation (Sionna RT) | PASS (user machine; GPU PASS 2026-12-02) |
 | M06 | Measurements + graph reconstruction | PASS (user machine) |
-| M07 | Scenario management | implemented; user-machine run pending |
+| M07 | Scenario management | PASS (user machine, 2026-12-04) |
 | M08 | LLM assistant (hybrid RAG, tools) | NOT RUN |
 | M09 | Backend API | NOT RUN |
 | M10 | Interface | NOT RUN |

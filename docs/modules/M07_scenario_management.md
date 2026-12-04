@@ -112,7 +112,14 @@ python scripts/compare_scenarios.py --after <scenario_id> [--before-sim <referen
 | `tests/integration/test_scenarios_sionna.py` | real Sionna RT before/after (BLOCKED without Sionna) |
 
 ## Acceptance (master prompt M07)
-Filled from the user's runs in the checkpoint (`docs/checkpoints/M07_scenario_management.md`).
+All PASS on the user's machine (513 passed, 0 skipped). Results: `docs/checkpoints/M07_scenario_management.md`.
+
+### Results on the real building (SIMULATED, CUDA, depth 16, 1e8 rays x repeats)
+| Scenario | Effect | Reference |
+|---|---|---|
+| Lobby west double door open | rooms 118/119: median +1.23 dB; elsewhere 0.00 dB; coverage unchanged | P.2040 wood 4 cm: 1.32 dB |
+| Plasterboard partition across Lobby 102 (y = 21 m) | rooms south: median -4.41..-4.48 dB; coverage -3.6/-2.4/-2.2 pt | P.2040 plasterboard 0.10 m: 4.57 dB |
+| Same partition, independent seeds (10 repeats) | south -4.41..-4.48 dB; coverage -3.8/-2.4/-2.2 pt | reproduced |
 
 | Required test | Test |
 |---|---|
