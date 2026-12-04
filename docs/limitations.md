@@ -94,7 +94,9 @@
     beyond what Sionna reports.
 40. Diffraction is off by default (scene config); enabling it changes results and must be part of the validation.
 41. GPU on WSL2 relies on an unofficial NVIDIA path (OptiX libraries from a Linux driver package); results must match
-    LLVM statistically (`compare_backends.py`); WSL2 timings are not benchmarks.
+    LLVM statistically (`compare_backends.py`); WSL2 timings are not benchmarks. Verified on one machine only
+    (RTX 4060 Laptop, WSL UMD 615.78.05 + OptiX from 615.78.08); a Windows driver update changes the WSL user-mode
+    version and may require re-running `setup_optix_wsl.sh` (then `auto` falls back to LLVM until fixed).
 42. Sionna RT shares one name space between objects, radio materials and devices; M04 guards scene XML and
     transmitter ids, but any hand-written scene must respect it too (validation scenes do).
 43. Calibrated wall model: residual transmission error grows with incidence angle (45 deg: up to 1.8 dB, 60 deg: up to

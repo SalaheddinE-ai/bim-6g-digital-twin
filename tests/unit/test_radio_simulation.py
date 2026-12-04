@@ -7,6 +7,8 @@ labelled variant="TEST-ONLY analytic free space" and is never used to claim the 
 
 from __future__ import annotations
 
+import warnings
+
 import json
 from pathlib import Path
 
@@ -102,6 +104,20 @@ def test_compare_maps():
     assert compare_maps(a, b)["signal_mask_agreement"] == pytest.approx(0.75)
     with pytest.raises(SimulationResultError):
         compare_maps(a, np.zeros((1, 3, 2)))
+
+
+def test_compare_maps_no_signal_cells_do_not_warn():
+    # cells without signal (path gain 0 -> NaN dB) on both sides must not trigger NaN arithmetic
+    a = np.full((1, 2, 2), 1e-6)
+    a[0, 0, 0] = 0.0
+    b = a.copy()
+    b[0, 1, 1] = 2e-6
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        c = compare_maps(a, b)
+    assert c["cells_both_with_signal"] == 3
+    assert c["abs_diff_db_max"] == pytest.approx(10 * np.log10(2))
+    assert np.isfinite(c["abs_diff_db_median"])
 
 
 def test_friis_reference():

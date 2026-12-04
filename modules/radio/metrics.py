@@ -132,7 +132,7 @@ def compare_maps(pg_a: np.ndarray, pg_b: np.ndarray, region: np.ndarray | None =
     reg = np.broadcast_to(reg, a.shape)
     sa, sb = np.isfinite(a) & reg, np.isfinite(b) & reg
     both = sa & sb
-    d = np.abs(a - b)[both]
+    d = np.abs(a[both] - b[both])  # mask BEFORE subtracting: no NaN/inf arithmetic, no RuntimeWarning
     n_reg = int(reg.sum())
     return {
         "cells_compared": n_reg,

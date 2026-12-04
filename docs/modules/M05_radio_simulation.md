@@ -59,7 +59,7 @@ a `FAILED` record with the error, saved like a successful one.
 | Metadata complete, save/reload, reproduction | unit + integration (same seed and backend) | PASS |
 | Failures detected and recorded (FAILED vs BLOCKED) | unit + integration | PASS |
 | Converged in depth and rays, with uncertainty | depth 12/16/20: 89.8 / 90.8 / 90.9 %; reference 5 seeds | PASS |
-| GPU backend | OptiX not available in WSL2; setup script ready, not run | BLOCKED (optional) |
+| GPU backend | probe 2/2, validation = LLVM within 0.001 dB, reference map |diff| median 0.002 dB, p95 0.12 dB (ADR-002 add. 2) | PASS (was BLOCKED until 2026-12-02) |
 
 ### Reference simulation (M06 ground truth, SIMULATED)
 `sim_20261201T171333550686_eab987a3` - scene `scn_d719cadfe810` (BuildingBIMModel, Entry Level, AP_001 Lobby 102

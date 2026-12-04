@@ -22,7 +22,8 @@ non-obstacle cells only; failed runs are records, unusable environment = BLOCKED
 (two faces = one ITU-R P.2040 slab); repeats with consecutive seeds for convergence and uncertainty.
 
 ## 6. Tests executed
-`python -m pytest` (user's machine): 409 passed, 1 skipped (BLOCKED: CUDA/OptiX).
+`python -m pytest` (user's machine): 409 passed, 1 skipped (BLOCKED: CUDA/OptiX). GPU follow-up 2026-12-02:
+`test_sionna_probe.py` 2 passed (llvm + cuda), `validate_radio_model.py --backend cuda`, `compare_backends.py` (1e8 x 5).
 `validate_radio_model.py`, `sweep_simulation.py` (r2-r4), `run_simulation.py --max-depth 16 --repeats 5`.
 Mutation checks: M05 17 + wall model 8 + repeats 6 = 31/31 caught.
 
@@ -32,8 +33,12 @@ Friis deviation median -0.004 dB (max 0.008). Wall: full = 2.0x; calibrated with
 89.8/90.8/90.9 %. Reference `sim_20261201T171333550686_eab987a3`: coverage >= -82 dBm 91.0 % [88.2..93.2],
 >= -75 dBm 76.7 % [74.9..79.3], >= -67 dBm 59.4 % [58.9..60.2]; median best Prx -61.7 dBm; SE median 0.092 dB.
 
+GPU (2026-12-02, CUDA/OptiX on WSL2): Friis median -0.003 dB (max 0.006); calibrated walls identical to LLVM within
+0.001 dB; reference scene LLVM vs CUDA: mask agreement 1.0, |diff| median 0.002 dB, p95 0.12 dB, max 4.26 dB;
+solver 123.3 s vs 6.3 s under WSL2 (not a benchmark).
+
 ## 8. Acceptance criteria
-All PASS except GPU backend: BLOCKED (OptiX absent in WSL2; optional - CPU reference run = 101 s).
+All PASS. GPU backend: was BLOCKED (OptiX absent in WSL2), PASS since 2026-12-02 (ADR-002 addendum 2).
 
 ## 9. Known limitations
 docs/limitations.md #36-45: materials are assumptions; calibrated wall model exact only at normal incidence

@@ -20,11 +20,13 @@ To regenerate the lock after editing `pyproject.toml`:
 
 ```bash
 python scripts/check_gpu.py --no-probe            # what is visible now
-bash scripts/setup_optix_wsl.sh                   # prints your Windows driver version and what to download
-# download NVIDIA-Linux-x86_64-<same-branch-version>.run into WSL (do not install it), then:
+bash scripts/setup_optix_wsl.sh                   # prints the WSL user-mode driver version (NVIDIA-SMI x.y.z) and a wget line
+# download NVIDIA-Linux-x86_64-<that version, or closest of the same major.minor>.run into WSL (do not install it), then:
 bash scripts/setup_optix_wsl.sh ~/NVIDIA-Linux-x86_64-<version>.run
 deactivate; source .venv/bin/activate
 python scripts/check_gpu.py                       # Sionna RT probe (cuda) must be PASS
 python scripts/compare_backends.py --samples 1000000
 ```
-Undo with `bash scripts/setup_optix_wsl.sh --uninstall`. See ADR-002 addendum.
+Undo with `bash scripts/setup_optix_wsl.sh --uninstall`. See ADR-002 addenda.
+Verified example: Windows driver 617.42 -> WSL user-mode 615.78.05 -> package 615.78.08 worked (exact .05 is not published).
+After a Windows driver update, re-run the two commands above.
