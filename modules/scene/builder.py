@@ -125,7 +125,10 @@ class SceneBuilder:
         self.project_root = Path(project_root)
 
     # ------------------------------------------------------------------ #
-    def build(self, building_id: str, config: SceneConfig) -> BuildResult:
+    def build(
+        self, building_id: str, config: SceneConfig, geometry_dir: str | Path | None = None
+    ) -> BuildResult:
+        """`geometry_dir`: None = M02 output of the building; M07 passes a scenario geometry copy."""
         issues: list[Issue] = []
 
         mapping_path = Path(config.radio_materials_file)
@@ -134,7 +137,7 @@ class SceneBuilder:
         mapping = mat.load_mapping(mapping_path)
         mapping_text = mapping_path.read_text(encoding="utf-8")
 
-        elements, geo_issues, gdir = load_geometry(self.storage_root, building_id)
+        elements, geo_issues, gdir = load_geometry(self.storage_root, building_id, geometry_dir)
         issues += geo_issues
         names = load_element_names(self.storage_root, building_id)  # M02 has no names: join M01
         elements = [e.model_copy(update={"name": names[e.global_id]})

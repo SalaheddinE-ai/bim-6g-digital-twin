@@ -1,0 +1,12 @@
+# M07 example scenario (BuildingBIMModel.ifc): open the double door on the west side of Lobby 102.
+# python scripts/scenario.py create --ops-file configs/scenarios/lobby_door_open.yaml
+# "open" removes the IfcDoor element (leaf + frame = one IFC mesh) from the radio scene; the opening in
+# the host wall already exists in the M02 geometry. Find other doors with:
+#   python scripts/scenario.py find --class IfcDoor --near 11.68,25.85,2.5 --storey "01 - Entry Level"
+name: lobby west door open
+description: Double-flush door 1730 x 2134 mm, 5.1 m west of AP_001 (Revit tag 150153)
+parent: baseline
+modifications:
+  - op: set_door_state
+    door_id: 2UMN_OQKrAshZl3dHPulEv
+    state: open

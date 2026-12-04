@@ -105,3 +105,18 @@ pytest tests/unit/test_measurements.py tests/unit/test_reconstruction.py tests/i
 Measurements are labelled REAL or SIMULATED; references are SIMULATED ground truth; outputs are RECONSTRUCTED
 ESTIMATES. Method: `docs/reconstruction_methodology.md`.
 
+## Scenario management (M07)
+
+```bash
+python scripts/scenario.py baseline                                    # snapshot M02 as scenario 'baseline' (once)
+python scripts/scenario.py find --class IfcDoor --near 11.68,25.85,2.5 --storey "01 - Entry Level"
+python scripts/scenario.py create --ops-file configs/scenarios/lobby_door_open.yaml
+python scripts/scenario.py create --name "lobby split" --add-partition 7.8,21,16.2,21 --storey "01 - Entry Level"
+python scripts/scenario.py list | show <id> | diff <a> <b> | verify <id> | select <id>
+python scripts/compare_scenarios.py --after <scenario_id>              # M04 scenes + M05 runs (same backend) + delta map
+# -> storage/scenarios/<building_id>/<scenario_id>/, storage/comparisons/<building_id>/<comparison_id>/
+pytest tests/unit/test_scenarios.py tests/unit/test_scenario_compare.py tests/integration/test_scenarios_real_building.py tests/integration/test_scenarios_sionna.py -v -rs
+```
+Scenarios are immutable geometry versions; the M02 export is never modified. Differences are SIMULATED.
+Details: `docs/modules/M07_scenario_management.md`.
+

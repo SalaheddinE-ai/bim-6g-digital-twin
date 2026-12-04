@@ -114,3 +114,20 @@
     measurements unobservable, `weak`/`plain` smooth across walls. Physics-informed or learned methods are future work.
 48. Measurements are mapped to the 2-D receiver plane of one storey; z offsets are only flagged; one transmitter per set.
 49. Synthetic noise is i.i.d. Gaussian in dB - real measurement error is spatially correlated (fading, body loss).
+
+## M07 limitations
+
+50. "Door open" removes the whole IfcDoor element (leaf AND frame: one IFC mesh). Partly open doors, leaf angles and
+    door swing are not modelled; the frame's small contribution disappears with the leaf.
+51. Baseline door state is assumed CLOSED (as modelled in the IFC); IFC has no reliable open/closed property.
+52. Added partitions are straight vertical boxes; their radio loss uses the material slab thickness of
+    `radio_materials.yaml` (M04 wall model), not the geometric thickness. Materials are assumptions.
+53. Overlap checks are exact only for watertight solids; for open meshes (most real walls) only a bounding-box
+    WARNING is possible. End points touching walls are not checked (0.15 m trimmed at each end).
+54. Scenarios change M02 geometry only: M01 building.json and the M03 spatial graph are not regenerated; space
+    adjacency through an opened door or a removed wall is therefore not updated in M03.
+55. Each scenario stores a full geometry copy (~4 MB for the sample building); no deduplication.
+56. Before/after uncertainty assumes independent Monte-Carlo errors although both runs use the same seeds
+    (conservative); a difference below 2 SE is reported as not significant, not as "no effect".
+57. If the M02 export is rebuilt, existing scenario trees stay bound to the old snapshot; a new tree requires archiving
+    `storage/scenarios/<building_id>`.

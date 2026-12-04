@@ -1,0 +1,15 @@
+# M07 example scenario (BuildingBIMModel.ifc): split Lobby 102 with a plasterboard partition at y = 21 m,
+# 4.85 m south of AP_001 (11.68, 25.85, 2.5). Coordinates: M02 mesh frame (= configs/scene.yaml).
+# Base = storey elevation, top = underside of the slab above (found automatically).
+# The radio loss uses the plasterboard entry of configs/radio_materials.yaml (0.10 m, ASSUMPTION).
+name: lobby split by a partition
+description: plasterboard partition across Lobby 102 at y = 21 m (x 7.8 -> 16.2)
+parent: baseline
+modifications:
+  - op: add_partition
+    start_xy: [7.8, 21.0]
+    end_xy: [16.2, 21.0]
+    thickness_m: 0.10
+    material_class: plasterboard
+    storey: "01 - Entry Level"
+    name: lobby split

@@ -12,10 +12,10 @@ PostgreSQL later) + filesystem storage.
 | M01 | IFC ingestion (IfcOpenShell) | tests PASS (author sandbox) - rerun on user machine pending |
 | M02 | Geometry processing | tests PASS (author sandbox) - rerun on user machine pending |
 | M03 | BIM spatial graph | tests PASS (author sandbox) - rerun on user machine pending |
-| M04 | Radio scene builder (IFC meshes -> Mitsuba scene) | NOT RUN |
-| M05 | Radio simulation (Sionna RT) | NOT RUN |
-| M06 | Measurements + graph reconstruction | NOT RUN |
-| M07 | Scenario management | NOT RUN |
+| M04 | Radio scene builder (IFC meshes -> Mitsuba scene) | PASS (user machine, r4) |
+| M05 | Radio simulation (Sionna RT) | PASS (user machine; GPU PASS 2026-12-02) |
+| M06 | Measurements + graph reconstruction | PASS (user machine) |
+| M07 | Scenario management | implemented; user-machine run pending |
 | M08 | LLM assistant (hybrid RAG, tools) | NOT RUN |
 | M09 | Backend API | NOT RUN |
 | M10 | Interface | NOT RUN |

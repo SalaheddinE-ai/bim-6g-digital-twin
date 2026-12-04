@@ -116,3 +116,21 @@ same-size mutation restored within the same second left a stale `.pyc` that kept
 **Mutation check (M06):** 14 breaks (aggregation, data weights, Laplacian sign, weak alpha, cut, unobservable->0,
 held-out set, RMSE formula, cell mapping, synthetic noise, silent row drop, tamper check, wall crossing test,
 ineligible cells). 14 caught.
+
+## M07 acceptance criteria
+| Criterion | Evidence |
+|---|---|
+| Independent original and modified scenarios | `test_create_child_open_door` (M02 and parent trees byte-compared), real-building tests |
+| Traceable changes | records: modifications + resolved details, element ids, lineage, geometry versions |
+| No silent corruption | atomic creation, ERROR = nothing stored, SHA-256 per file, `BaselineSourceChanged` |
+| Reproducibility | `reproduce()` re-applies operations (same geometry hash); deterministic GlobalIds |
+| Radio before/after (real engine) | `test_scenarios_sionna.py` (two-room, real Sionna RT), `compare_scenarios.py` |
+
+Orchestration of the comparison is tested with a TEST-ONLY wall-counting solver (Friis + 10 dB per solid crossed),
+labelled TEST-ONLY in every output. Real radio effects are only claimed from Sionna RT runs.
+
+**Mutation check (M07):** 23 breaks (door not excluded, door closed by flag instead of restore, external / load-bearing /
+hosted rules, partition box orientation, slab underside, outside-building check, double removal, open-mesh overlap,
+immutability, file-hash check, baseline source check, ERROR not blocking, grid pinning, grid centre ignored, region
+ignoring the after obstacles, seeds / backend / material gates, delta sign, SE combination, GlobalId '$'). 23 caught
+(after two test fixes: immutability asserted as ScenarioError, extra-file tamper; partition placed on cell centres).

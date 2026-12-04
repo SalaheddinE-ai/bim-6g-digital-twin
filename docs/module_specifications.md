@@ -144,3 +144,12 @@ and r2 changes: `docs/modules/M04_radio_scene_builder.md`.
 `ReconstructionEngine(storage).run(set_id, settings, reference_simulation_id=None) -> ReconstructionResult`,
 `.experiment(simulation_id, ExperimentSettings)`. Method: `docs/reconstruction_methodology.md`; details:
 `docs/modules/M06_measurements_reconstruction.md`.
+
+## M07 - Scenario management
+
+**Contract:** `ScenarioManager(storage).ensure_baseline(building_id)`, `.create(building_id, parent_id, modifications,
+name) -> ScenarioRecord` (or `ScenarioValidationError`, nothing stored), `.validate`, `.load` (integrity-checked),
+`.lineage`, `.diff`, `.reproduce`, `.select`, `.simulations`, `.build_scene(id, scene_config, reference_grid)`;
+`compare_simulations(storage, before_sim, after_sim) -> ComparisonRecord`. Operations: `set_door_state`,
+`add_partition`, `remove_partition`. Output: `storage/scenarios/<building_id>/<scenario_id>/` and
+`storage/comparisons/<building_id>/<comparison_id>/`. Details: `docs/modules/M07_scenario_management.md`.

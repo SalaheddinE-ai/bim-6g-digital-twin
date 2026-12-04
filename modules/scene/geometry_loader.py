@@ -126,9 +126,13 @@ def _resolve_mesh(gdir: Path, rel: str | None, gid: str) -> Path | None:
     return None
 
 
-def load_geometry(storage_root: str | Path, building_id: str) -> tuple[list[SceneElement], list[Issue], Path]:
-    """Return (elements, issues, geometry_dir)."""
-    gdir = geometry_dir(storage_root, building_id)
+def load_geometry(
+    storage_root: str | Path, building_id: str, gdir: str | Path | None = None
+) -> tuple[list[SceneElement], list[Issue], Path]:
+    """Return (elements, issues, geometry_dir).
+
+    `gdir` overrides the M02 directory (M07 scenario geometry: same layout, modified copy)."""
+    gdir = Path(gdir) if gdir is not None else geometry_dir(storage_root, building_id)
     if not gdir.is_dir():
         raise GeometryNotFound(
             f"no M02 geometry for {building_id} at {gdir} - run scripts/build_geometry.py first"
